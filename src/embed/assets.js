@@ -1,4 +1,5 @@
-import { loadImage } from "../engine/image.js";
+import { readResponseBlob } from "../engine/response-blob.js";
+import { loadImage, maxImageBytes } from "../engine/image.js";
 import { layerCanvas, makeLayer } from "../engine/layers.js";
 
 export async function readAsset(url, signal, limit, type) {
@@ -6,52 +7,32 @@ export async function readAsset(url, signal, limit, type) {
     signal,
     mode: "cors",
     credentials: "omit",
+    redirect: "error",
+    referrerPolicy: "no-referrer",
   });
   if (!response.ok || !response.body)
     throw new Error(`Could not load embed asset (${response.status}).`);
-  if (Number(response.headers.get("content-length")) > limit) {
-    await response.body.cancel();
-    throw new Error("An embed asset exceeds its size limit.");
-  }
-  const reader = response.body.getReader();
-  const chunks = [];
-  let size = 0;
-  try {
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      size += value.byteLength;
-      if (size > limit) {
-        await reader.cancel();
-        throw new Error("An embed asset exceeds its size limit.");
-      }
-      chunks.push(value);
-    }
-  } finally {
-    reader.releaseLock();
-  }
-  const mime = response.headers
-    .get("content-type")
-    ?.split(";")[0]
-    .trim()
-    .toLowerCase();
   return {
     url: response.url || url,
-    blob: new Blob(chunks, { type: type ?? mime }),
+    blob: await readResponseBlob(response, limit, type),
   };
 }
 
-async function artwork(url, signal, mask = false) {
+async function artwork(
+  url,
+  signal,
+  { mask = false, maxPixels = 20_000_000 } = {},
+) {
   const { blob } = await readAsset(
     url,
     signal,
-    mask ? 5 * 1024 * 1024 : 30 * 1024 * 1024,
+    mask ? 5 * 1024 * 1024 : maxImageBytes,
   );
-  return loadImage(blob);
+  return loadImage(blob, { maxPixels });
 }
 
-async function maskImage(url, image, signal) {
-  const source = await artwork(url, signal, true);
+async function maskImage(url, image, signal, maxPixels) {
+  const source = await artwork(url, signal, { mask: true, maxPixels });
   if (source.width === image.width && source.height === image.height)
     return source;
   const canvas = layerCanvas(image.width, image.height);
@@ -61,20 +42,32 @@ async function maskImage(url, image, signal) {
 
 export async function loadScene(recipe, signal) {
   const image = await artwork(recipe.image, signal);
-  const mask = recipe.mask && (await maskImage(recipe.mask, image, signal));
-  const layers = await Promise.all(
-    recipe.layers.map(async (settings, index) => {
-      if (!settings.mask) return { ...settings, mask: null };
-      const bitmap = await maskImage(settings.mask, image, signal);
-      const layer = await makeLayer(
-        image,
-        bitmap,
-        settings,
-        `embed-layer-${index}`,
-      );
-      return layer ?? { ...settings, index, mask: null };
-    }),
+  const maskCount =
+    Number(Boolean(recipe.mask)) +
+    recipe.layers.filter((layer) => layer.mask).length;
+  // Reserve at most 16 megapixels across every mask in one scene.
+  const maskLimit = Math.min(
+    4_000_000,
+    Math.floor(16_000_000 / Math.max(1, maskCount)),
   );
+  const mask =
+    recipe.mask && (await maskImage(recipe.mask, image, signal, maskLimit));
+  const layers = [];
+  for (const [index, settings] of recipe.layers.entries()) {
+    signal.throwIfAborted();
+    if (!settings.mask) {
+      layers.push({ ...settings, mask: null });
+      continue;
+    }
+    const bitmap = await maskImage(settings.mask, image, signal, maskLimit);
+    const layer = await makeLayer(
+      image,
+      bitmap,
+      settings,
+      `embed-layer-${index}`,
+    );
+    layers.push(layer ?? { ...settings, index, mask: null });
+  }
   signal.throwIfAborted();
   return { image, mask, layers };
 }

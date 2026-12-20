@@ -238,11 +238,7 @@ export function editor(
   });
   q("#quick-select").onclick = () => {
     setTab("layers");
-    try {
-      elementSelection.start();
-    } catch (error) {
-      fail(error);
-    }
+    q("#select-element").click();
   };
   const testHover = q("#test-hover");
   const setHover = (next) => {
@@ -509,7 +505,7 @@ export function editor(
   }
   q("#export").onclick = () => {
     picker.close();
-    playback.pause();
+    const wasPlaying = playback.pause();
     closeExport = exportDialog({
       image,
       effect,
@@ -522,6 +518,7 @@ export function editor(
       onClose: (nextHover) => {
         if (nextHover !== undefined) hoverConfig = nextHover;
         closeExport = null;
+        if (wasPlaying) playback.play();
         if (hasStyle) q("#export").focus();
         else picker.open();
       },

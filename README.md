@@ -56,6 +56,8 @@ The ZIP includes `phanim-player.js`, `animation.phanim.json`, the source image, 
 
 The recipe has a separate `phanim: 1` version marker. It stores a structured effect and properties for the whole image and each layer, plus grading and timing. An optional `hover` entry selects `"whole"` or a zero-based layer index, a registered numeric parameter, and a target value. The player limits the target to the effect's supported range. On mouse exit it restores the authored value. Players share one WebGL context, suspend offscreen or while the tab is hidden, and use the poster for reduced motion or playback errors.
 
+Serve the recipe and its assets from the same origin by default. To use assets hosted elsewhere, set `asset-origins="https://assets.example.com"` on the player. The attribute accepts a space-separated list. Use final URLs for recipes and assets, since the player rejects redirects. Cross-origin files must permit CORS.
+
 To try the example locally, run `python -m http.server 8080` from the unzipped folder, then open `http://localhost:8080`. The landing-page Solar demo uses the same export format. With the dev server running, regenerate its artwork and recipe with `node scripts/generate-embed-demo.mjs`.
 
 In the production Solar demo, the standalone player is 39.6 kB minified or 13.6 kB gzipped. The 720 × 720 source PNG is 108.7 kB, its layer mask is 13.1 kB, the poster is 114.7 kB, and the recipe is 1.0 kB. Export reports the sizes for each project.

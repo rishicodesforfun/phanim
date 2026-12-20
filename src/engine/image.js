@@ -1,24 +1,31 @@
-export async function loadImage(file) {
+import { imageDimensions } from "./image-dimensions.js";
+
+export const maxImageBytes = 30 * 1024 * 1024;
+
+export async function loadImage(file, { maxPixels = 40_000_000 } = {}) {
   if (!["image/png", "image/jpeg", "image/webp"].includes(file.type))
     throw new Error("Choose a PNG, JPG or WEBP image.");
-  if (file.size > 30 * 1024 * 1024)
+  if (file.size > maxImageBytes)
     throw new Error(
       "That image is over 30 MB. Save a smaller copy and try again.",
     );
+  const [width, height] = await imageDimensions(file);
+  if (width * height > maxPixels)
+    throw new Error("The image exceeds the pixel limit. Resize it first.");
   const url = URL.createObjectURL(file);
   try {
     const image = new Image();
     image.src = url;
     await image.decode();
-    if (image.naturalWidth * image.naturalHeight > 100_000_000)
-      throw new Error("That image exceeds 100 megapixels. Resize it first.");
+    if (image.naturalWidth * image.naturalHeight > maxPixels)
+      throw new Error("The image exceeds the pixel limit. Resize it first.");
     const scale = Math.min(
       1,
       1080 / Math.max(image.naturalWidth, image.naturalHeight),
     );
     const canvas = document.createElement("canvas");
-    canvas.width = Math.round(image.naturalWidth * scale);
-    canvas.height = Math.round(image.naturalHeight * scale);
+    canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+    canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
     canvas.getContext("2d").drawImage(image, 0, 0, canvas.width, canvas.height);
     return canvas;
   } finally {

@@ -1,3 +1,4 @@
+import { imageDimensions } from "./image-dimensions.js";
 import { effects, effectDefaults } from "../effects/index.js";
 
 export const maxLayers = 8;
@@ -193,6 +194,12 @@ export async function readLayers(image, rows, reuse) {
       !/^data:image\/png;base64,[\w+/=]+$/.test(row.mask)
     )
       continue;
+    const bytes = Uint8Array.from(atob(row.mask.split(",")[1]), (char) =>
+      char.charCodeAt(0),
+    );
+    const blob = new Blob([bytes], { type: "image/png" });
+    const dimensions = await imageDimensions(blob).catch(() => null);
+    if (!dimensions || Math.max(...dimensions) > 384) continue;
     const source = new Image();
     source.src = row.mask;
     await source.decode();

@@ -1,5 +1,6 @@
 import { assetURL, readRecipe } from "./recipe.js";
 import { loadScene, readAsset } from "./assets.js";
+import { imageDimensions } from "../engine/image-dimensions.js";
 import {
   releaseScene,
   renderScene,
@@ -15,7 +16,7 @@ const markup = `<style>
   img[hidden], canvas[hidden], slot[hidden] { display: none; }
   canvas { pointer-events: none; }
 </style>
-<slot></slot><img part="poster" hidden><canvas part="canvas" role="img" hidden></canvas>`;
+<slot></slot><img part="poster" referrerpolicy="no-referrer" hidden><canvas part="canvas" role="img" hidden></canvas>`;
 
 class PhanimPlayer extends HTMLElement {
   static observedAttributes = ["src", "poster", "alt"];
@@ -77,6 +78,7 @@ class PhanimPlayer extends HTMLElement {
     this.removeEventListener("pointerleave", this.setHover);
     reduced.removeEventListener("change", this.motion);
     this.request?.abort();
+    if (this.recipePoster) URL.revokeObjectURL(this.recipePoster);
     releaseScene(this.scene);
     this.scene = null;
     this.visible = false;
@@ -133,6 +135,7 @@ class PhanimPlayer extends HTMLElement {
 
   async start() {
     this.request?.abort();
+    if (this.recipePoster) URL.revokeObjectURL(this.recipePoster);
     releaseScene(this.scene);
     this.scene = this.recipe = this.recipePoster = null;
     this.style.removeProperty("--phanim-ratio");
@@ -151,11 +154,21 @@ class PhanimPlayer extends HTMLElement {
       const asset = await readAsset(url, signal, 128 * 1024);
       const input = JSON.parse(await asset.blob.text());
       if (controller.signal.aborted) return;
-      if (input?.poster) {
-        this.recipePoster = assetURL(input.poster, asset.url);
-        this.updatePoster();
+      const allowedOrigins = (this.getAttribute("asset-origins") ?? "")
+        .split(/\s+/)
+        .filter(Boolean)
+        .map((origin) => new URL(assetURL(origin, asset.url)).origin);
+      this.recipe = readRecipe(input, asset.url, allowedOrigins);
+      if (!this.hasAttribute("poster")) {
+        readAsset(this.recipe.poster, signal, 5 * 1024 * 1024)
+          .then(async ({ blob }) => {
+            const [width, height] = await imageDimensions(blob);
+            if (controller.signal.aborted || width * height > 4_000_000) return;
+            this.recipePoster = URL.createObjectURL(blob);
+            this.updatePoster();
+          })
+          .catch(() => {});
       }
-      this.recipe = readRecipe(input, asset.url);
       this.recipe.accentRGB = this.recipe.accent
         .slice(1)
         .match(/../g)

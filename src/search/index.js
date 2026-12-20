@@ -3,7 +3,8 @@ import { QueryCache } from "./cache.js";
 import { searchAlbums, searchSongs } from "./itunes.js";
 import { searchReleaseGroups } from "./musicbrainz.js";
 import { groupEditions, normalize, score } from "./rank.js";
-import { loadImage } from "../engine/image.js";
+import { readResponseBlob } from "../engine/response-blob.js";
+import { loadImage, maxImageBytes } from "../engine/image.js";
 const cache = new QueryCache();
 export async function suggest(query, signal, kind = "typeahead") {
   const key = normalize(query),
@@ -30,9 +31,12 @@ export async function variants(album, signal) {
 export async function fetchArtwork(option, signal) {
   for (const url of new Set([option.full, option.fallback].filter(Boolean))) {
     const response = await fetch(url, { mode: "cors", signal });
-    if (response.status === 404) continue;
+    if (response.status === 404) {
+      await response.body?.cancel();
+      continue;
+    }
     if (!response.ok) throw new Error("Artwork unavailable");
-    const blob = await response.blob();
+    const blob = await readResponseBlob(response, maxImageBytes);
     if (!blob.type.startsWith("image/")) throw new Error("Artwork unavailable");
     return blob;
   }

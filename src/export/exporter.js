@@ -29,6 +29,16 @@ function png(canvas) {
   );
 }
 
+export const zipMemoryLimit = 256 * 1024 * 1024;
+
+export function estimatePngZipBytes(image, style, size) {
+  const [width, height] = dimensions(style.aspect, image, size);
+  return (
+    (width * height * 4 + height + 1024) *
+    Math.round(style.duration * style.fps)
+  );
+}
+
 export async function exportClip({
   image,
   effect,
@@ -42,15 +52,21 @@ export async function exportClip({
   onCodec = () => {},
   onFirstFrame,
   maxSize,
+  writable,
 }) {
   abort(signal);
+  const size = maxSize ?? (format === "gif" ? 480 : 1080);
+  if (
+    format === "png" &&
+    !writable &&
+    estimatePngZipBytes(image, style, size) > zipMemoryLimit
+  )
+    throw new Error(
+      "Choose a smaller PNG size, lower frame rate, or save directly to disk.",
+    );
   const canvas = document.createElement("canvas");
   // GIF uses a capped resolution to keep palette quantization feasible on phones.
-  [canvas.width, canvas.height] = dimensions(
-    style.aspect,
-    image,
-    maxSize ?? (format === "gif" ? 480 : 1080),
-  );
+  [canvas.width, canvas.height] = dimensions(style.aspect, image, size);
   const renderer = new Renderer(canvas);
   renderer.setImage(image);
   const frames = Math.round(style.duration * style.fps),
@@ -125,38 +141,48 @@ export async function exportClip({
     }
     const { Zip, ZipPassThrough } = await import("fflate");
     const chunks = [];
-    const done = new Promise((resolve, reject) => {
-      const zip = new Zip((err, data, final) => {
-        if (err) reject(err);
-        else {
-          chunks.push(data);
-          if (final) resolve();
-        }
-      });
-      (async () => {
-        try {
-          for (let i = 0; i < frames; i++) {
-            abort(signal);
-            render(i);
-            const blob = await png(canvas);
-            if (i === 0) onFirstFrame?.(blob);
-            const file = new ZipPassThrough(
-              `frame-${String(i + 1).padStart(4, "0")}.png`,
-            );
-            zip.add(file);
-            file.push(new Uint8Array(await blob.arrayBuffer()), true);
-            onProgress((i + 1) / frames);
-            await tick();
-          }
-          zip.end();
-        } catch (e) {
-          zip.terminate();
-          reject(e);
-        }
-      })();
+    let bytes = 0;
+    const zip = new Zip((error, data) => {
+      if (error) throw error;
+      bytes += data.byteLength;
+      if (!writable && bytes > zipMemoryLimit)
+        throw new Error(
+          "This ZIP exceeds the memory limit. Choose a smaller export.",
+        );
+      chunks.push(data);
     });
-    await done;
-    return new Blob(chunks, { type: "application/zip" });
+    async function flush() {
+      if (!writable) return;
+      for (const chunk of chunks) {
+        abort(signal);
+        await writable.write(chunk);
+      }
+      chunks.length = 0;
+    }
+    try {
+      for (let i = 0; i < frames; i++) {
+        abort(signal);
+        render(i);
+        const blob = await png(canvas);
+        if (i === 0) onFirstFrame?.(blob);
+        const file = new ZipPassThrough(
+          `frame-${String(i + 1).padStart(4, "0")}.png`,
+        );
+        zip.add(file);
+        file.push(new Uint8Array(await blob.arrayBuffer()), true);
+        await flush();
+        onProgress((i + 1) / frames);
+        await tick();
+      }
+      abort(signal);
+      zip.end();
+      await flush();
+      abort(signal);
+    } catch (error) {
+      zip.terminate();
+      throw error;
+    }
+    return writable ? null : new Blob(chunks, { type: "application/zip" });
   } finally {
     setExporting(false);
     renderer.dispose();

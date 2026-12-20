@@ -34,15 +34,21 @@ function effectSettings(input) {
   return { effect, params: readEffectParams(effect, input.params) };
 }
 
-export function readRecipe(input, base) {
+export function readRecipe(input, base, allowedOrigins = []) {
   if (
     input?.phanim !== 1 ||
     !Array.isArray(input.layers) ||
     input.layers.length >= maxLayers
   )
     throw invalid();
-  const image = assetURL(input.image, base);
-  const poster = assetURL(input.poster, base);
+  const origins = new Set([new URL(base).origin, ...allowedOrigins]);
+  function recipeAsset(value) {
+    const url = assetURL(value, base);
+    if (!origins.has(new URL(url).origin)) throw invalid();
+    return url;
+  }
+  const image = recipeAsset(input.image);
+  const poster = recipeAsset(input.poster);
   const style = readStyle({
     ...input.style,
     background: hex(input.style?.background, embedColors.background),
@@ -56,7 +62,7 @@ export function readRecipe(input, base) {
       effectId: effect.id,
       params,
       name: typeof item.name === "string" ? item.name.slice(0, 48) : "Element",
-      mask: item.mask == null ? null : assetURL(item.mask, base),
+      mask: item.mask == null ? null : recipeAsset(item.mask),
       opacity: Number.isFinite(item.opacity) ? bounded(item.opacity, 0, 1) : 1,
       feather: Number.isFinite(item.feather) ? bounded(item.feather, 0, 50) : 2,
       blend: blendModes.includes(item.blend) ? item.blend : "normal",
@@ -90,7 +96,7 @@ export function readRecipe(input, base) {
     layers,
     style,
     hover,
-    mask: input.mask == null ? null : assetURL(input.mask, base),
+    mask: input.mask == null ? null : recipeAsset(input.mask),
     accent: hex(input.accent, embedColors.accent),
     loop: loopModes.includes(input.loop) ? input.loop : "loop",
   };

@@ -92,7 +92,11 @@ export function mountPlayback(root, duration, draw, onError) {
   frame = requestAnimationFrame(tick);
   return {
     toggle,
-    pause: () => setPlaying(false),
+    pause() {
+      const wasPlaying = playing;
+      setPlaying(false);
+      return wasPlaying;
+    },
     play: () => {
       if (time >= duration()) {
         direction = 1;
