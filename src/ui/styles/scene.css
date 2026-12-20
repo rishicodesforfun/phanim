@@ -32,18 +32,6 @@
     transparent 100%
   );
 }
-#pause-scene {
-  position: absolute;
-  z-index: 2;
-  width: var(--control-size);
-  border-radius: var(--radius-pill);
-  left: max(var(--gutter), calc((100% - var(--container)) / 2));
-  bottom: 104px;
-  background-color: var(--glass-base);
-}
-#pause-scene[hidden] {
-  display: none;
-}
 @media (max-width: 639px) {
   .hero::after {
     background: radial-gradient(

@@ -1,7 +1,29 @@
 import { test, expect } from "@playwright/test";
 const snapshot = (canvas) => canvas.evaluate((element) => element.toDataURL());
 
-test("Signal Hill animates then pauses with its single control", async ({
+test("the landing embed keeps its 24 fps cadence on a 60 Hz display", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("./");
+  const player = page.locator("phanim-player");
+  await player.scrollIntoViewIfNeeded();
+  await expect(player).toHaveAttribute("data-state", "playing");
+  const frames = await player.evaluate((element) => {
+    element.recipe.style.fps = 24;
+    element.resetClock();
+    let draws = 0;
+    for (let frame = 0; frame < 60; frame++) {
+      const previous = element.last;
+      element.draw(1000 + (frame * 1000) / 60);
+      if (element.last !== previous) draws++;
+    }
+    return draws;
+  });
+  expect(frames).toBe(24);
+});
+
+test("Signal Hill animates and suspends rendering offscreen", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -17,13 +39,6 @@ test("Signal Hill animates then pauses with its single control", async ({
     .toBeGreaterThan(300);
   const first = await snapshot(canvas);
   await expect.poll(() => snapshot(canvas)).not.toBe(first);
-  await page.getByRole("button", { name: "Pause background" }).click();
-  await page.waitForTimeout(100);
-  const still = await snapshot(canvas);
-  await page.waitForTimeout(180);
-  expect(await snapshot(canvas)).toBe(still);
-  await page.getByRole("button", { name: "Play background" }).click();
-  await expect.poll(() => snapshot(canvas)).not.toBe(still);
   await page.evaluate(() => {
     const spacer = document.createElement("div");
     spacer.style.height = "100vh";
@@ -36,7 +51,7 @@ test("Signal Hill animates then pauses with its single control", async ({
   expect(await snapshot(canvas)).toBe(hidden);
 });
 
-test("Signal Hill stays colorful and static in reduced motion", async ({
+test("the background and artwork animate with reduced motion enabled", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -94,12 +109,29 @@ test("Signal Hill stays colorful and static in reduced motion", async ({
       0.35,
     );
   }
-  const still = await snapshot(canvas);
-  await page.waitForTimeout(300);
-  expect(await snapshot(canvas)).toBe(still);
-  await expect(
-    page.getByRole("button", { name: "Pause background" }),
-  ).toHaveCount(0);
+  const first = await snapshot(canvas);
+  await expect.poll(() => snapshot(canvas)).not.toBe(first);
+  const embed = page.locator("phanim-player");
+  await expect(embed).toHaveAttribute("data-state", "playing");
+  const art = embed.locator("canvas");
+  const artwork = await snapshot(art);
+  await expect.poll(() => snapshot(art)).not.toBe(artwork);
+  await expect(page.getByRole("button", { name: /^(Play|Pause) animations$/ })).toHaveCount(0);
   await expect(page.locator(".theme-toggle")).toHaveCount(0);
   await expect(page.locator("html")).toHaveCSS("color-scheme", "dark");
+});
+
+test("the editor autoplays before and after choosing a style with reduced motion enabled", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("./");
+  await page.getByRole("button", { name: "or try the sample cover" }).click();
+  const canvas = page.locator("#preview");
+  const first = await snapshot(canvas);
+  await expect.poll(() => snapshot(canvas)).not.toBe(first);
+  await page.getByRole("option", { name: "Wave ripple", exact: true }).click();
+  const applied = await snapshot(canvas);
+  await expect.poll(() => snapshot(canvas)).not.toBe(applied);
+  await expect(page.getByRole("button", { name: "Pause animation" })).toBeVisible();
 });

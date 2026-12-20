@@ -127,7 +127,7 @@ test("upload validation, resize and reduced motion", async ({ page }) => {
   });
   await page.getByRole("button", { name: "Animate photo" }).click();
   await expect(
-    page.getByRole("button", { name: "Play animation", exact: true }),
+    page.getByRole("button", { name: "Pause animation", exact: true }),
   ).toBeVisible();
   expect(
     await page.locator("#preview").evaluate((c) => Math.max(c.width, c.height)),

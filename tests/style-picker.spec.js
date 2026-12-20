@@ -64,6 +64,8 @@ test("hover and arrow previews render on the image, cancel, and commit one undo 
   await page.waitForFunction(
     () => document.querySelector("#time-readout").textContent.length > 0,
   );
+  await page.getByRole("button", { name: "Pause animation" }).click();
+  await trigger.click();
   const before = await frame();
   await expect(
     page.getByRole("button", { name: "Undo", exact: true }),

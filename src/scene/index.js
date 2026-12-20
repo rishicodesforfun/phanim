@@ -6,7 +6,7 @@ import { SceneRenderer } from "./renderer.js";
 
 export function mountScene(
   canvas,
-  { hero = canvas.parentElement, bloom } = {},
+  { hero = canvas.parentElement, bloom, alwaysAnimate = false } = {},
 ) {
   const selection = sceneState();
   const transition = sceneTransition(selection);
@@ -14,6 +14,7 @@ export function mountScene(
   const reduce = matchMedia("(prefers-reduced-motion: reduce)");
   let frame = 0,
     last = 0,
+    nextDraw = 0,
     elapsed = 0,
     autoTime = 0,
     atlasAt = -Infinity;
@@ -23,8 +24,8 @@ export function mountScene(
     dirty = true,
     atlasDirty = true,
     low = false,
-    paused = false,
     instant = false;
+  const reduced = () => reduce.matches && !alwaysAnimate;
   let windowAt = 0,
     windowCost = 0,
     windowFrames = 0,
@@ -33,10 +34,11 @@ export function mountScene(
   function schedule() {
     const active =
       alive && ready && visible && !document.hidden && !isExporting();
-    if (!active || ((reduce.matches || paused) && !dirty)) {
+    if (!active || (reduced() && !dirty)) {
       cancelAnimationFrame(frame);
       frame = 0;
       last = 0;
+      nextDraw = 0;
     } else if (!frame) frame = requestAnimationFrame(tick);
   }
   function measure() {
@@ -58,12 +60,16 @@ export function mountScene(
   function tick(now) {
     frame = 0;
     if (isExporting()) return;
-    if (!reduce.matches && last && now - last < 1000 / quality.fps) {
+    if (!reduced() && !dirty && now < nextDraw) {
       schedule();
       return;
     }
+    const interval = 1000 / quality.fps;
+    if (!last) nextDraw = now + interval;
+    else if (now >= nextDraw)
+      nextDraw = now + interval - ((now - nextDraw) % interval);
     const start = performance.now();
-    const still = reduce.matches || paused;
+    const still = reduced();
     const dt = still || !last ? 0 : Math.min(0.15, (now - last) / 1000);
     last = now;
     elapsed = (elapsed + dt) % LOOP;
@@ -87,8 +93,8 @@ export function mountScene(
     }
     renderer.gust *= Math.exp((-dt * 3) / timing.gust);
     renderer.render(
-      reduce.matches ? 0 : elapsed / LOOP,
-      reduce.matches ? 0 : scroll,
+      reduced() ? 0 : elapsed / LOOP,
+      reduced() ? 0 : scroll,
       !still,
     );
     dirty = false;
@@ -119,13 +125,14 @@ export function mountScene(
     scroll = Math.max(0, Math.min(1, -rect.top / Math.max(1, rect.height)));
   }
   function gust(event) {
-    if (reduce.matches || !visible) return;
+    if (reduced() || !visible) return;
     const rect = hero.getBoundingClientRect();
     renderer.gustX = ((event.clientX - rect.left) / rect.width) * renderer.cols;
     renderer.gustY = ((event.clientY - rect.top) / rect.height) * renderer.rows;
     renderer.gust = 2.4;
   }
   function motion() {
+    if (alwaysAnimate) return;
     last = 0;
     elapsed = 0;
     renderer.gust = 0;
@@ -156,11 +163,6 @@ export function mountScene(
     });
 
   return {
-    setPaused(value) {
-      paused = value;
-      last = 0;
-      schedule();
-    },
     setSeason(season) {
       if (!Number.isInteger(season) || season < 0 || season > 3) return;
       selection.season = season;

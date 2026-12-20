@@ -4,7 +4,6 @@ import { mountAlbumSearch } from "./album-search.js";
 import {
   mountSceneControls,
   sceneMarkup,
-  sceneControls,
 } from "./scene-controls.js";
 import { coverCopy } from "./content.js";
 import { icon } from "./icons.js";
@@ -56,7 +55,7 @@ export function landing(root, open) {
           <p class="hero-privacy">${icon("lock")} Images are processed in your browser</p>
         </div>
         <figure class="embed-demo glass glass-2">
-          <phanim-player src="${demo}${recipeName}" poster="${demo}poster.png" alt="Animated Solar artwork" style="--phanim-ratio: 1">
+          <phanim-player autoplay="always" src="${demo}${recipeName}" poster="${demo}poster.png" alt="Animated Solar artwork" style="--phanim-ratio: 1">
             <img src="${demo}poster.png" alt="Solar artwork" width="480" height="480">
           </phanim-player>
           <figcaption>
@@ -65,7 +64,6 @@ export function landing(root, open) {
           </figcaption>
           <pre><code>${escapeHTML(demoCode)}</code></pre>
         </figure>
-        ${sceneControls}
       </section>
     </main>
     <footer class="footer">${wordmark}<div><p>${coverCopy.privacy}</p><p>${coverCopy.rights}</p></div>

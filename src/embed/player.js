@@ -14,7 +14,6 @@ const markup = `<style>
   img, canvas, slot { display: block; position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
   img[hidden], canvas[hidden], slot[hidden] { display: none; }
   canvas { pointer-events: none; }
-  @media (prefers-reduced-motion: reduce) { canvas { visibility: hidden; } }
 </style>
 <slot></slot><img part="poster" hidden><canvas part="canvas" role="img" hidden></canvas>`;
 
@@ -34,17 +33,21 @@ class PhanimPlayer extends HTMLElement {
       wake();
     };
     this.motion = () => {
-      if (reduced.matches) {
+      if (!this.motionAllowed) {
         this.hovering = false;
         this.mix = 0;
         this.showPoster("poster");
       } else {
-        this.last = 0;
+        this.resetClock();
         this.dirty = true;
         this.prepare();
       }
       wake();
     };
+  }
+
+  get motionAllowed() {
+    return this.getAttribute("autoplay") === "always" || !reduced.matches;
   }
 
   connectedCallback() {
@@ -88,6 +91,7 @@ class PhanimPlayer extends HTMLElement {
 
   resetClock() {
     this.last = 0;
+    this.nextDraw = 0;
   }
 
   updatePoster() {
@@ -105,7 +109,7 @@ class PhanimPlayer extends HTMLElement {
     if (url) {
       if (this.poster.src !== url) this.poster.src = url;
     } else this.poster.removeAttribute("src");
-    const visible = !this.canvas.hidden && !reduced.matches;
+    const visible = !this.canvas.hidden && this.motionAllowed;
     this.poster.hidden = visible || !url;
     this.fallbackSlot.hidden = visible || !!url;
   }
@@ -133,7 +137,8 @@ class PhanimPlayer extends HTMLElement {
     this.scene = this.recipe = this.recipePoster = null;
     this.style.removeProperty("--phanim-ratio");
     this.failed = this.loading = this.hovering = false;
-    this.time = this.mix = this.last = 0;
+    this.time = this.mix = 0;
+    this.resetClock();
     this.dirty = true;
     this.showPoster("loading");
     const controller = (this.request = new AbortController());
@@ -158,7 +163,7 @@ class PhanimPlayer extends HTMLElement {
       const ratio = this.recipe.style.aspect;
       if (ratio !== "original")
         this.style.setProperty("--phanim-ratio", ratio.replace(":", " / "));
-      if (reduced.matches) this.showPoster("poster");
+      if (!this.motionAllowed) this.showPoster("poster");
       else this.prepare();
     } catch (error) {
       if (!controller.signal.aborted) this.fallback(error);
@@ -171,7 +176,7 @@ class PhanimPlayer extends HTMLElement {
       this.scene ||
       this.loading ||
       this.failed ||
-      reduced.matches ||
+      !this.motionAllowed ||
       !this.visible
     )
       return;
@@ -202,6 +207,7 @@ class PhanimPlayer extends HTMLElement {
   get readyToDraw() {
     return (
       this.visible &&
+      this.motionAllowed &&
       this.scene &&
       !this.failed &&
       (this.dirty ||
@@ -212,12 +218,11 @@ class PhanimPlayer extends HTMLElement {
   }
 
   draw(now) {
-    if (
-      this.last &&
-      !this.dirty &&
-      now - this.last < 1000 / this.recipe.style.fps - 1
-    )
-      return;
+    if (!this.dirty && now < this.nextDraw) return;
+    const interval = 1000 / this.recipe.style.fps;
+    if (!this.last) this.nextDraw = now + interval;
+    else if (now >= this.nextDraw)
+      this.nextDraw = now + interval - ((now - this.nextDraw) % interval);
     const delta = this.last ? Math.min((now - this.last) / 1000, 0.12) : 0;
     this.last = now;
     const { duration } = this.recipe.style;
@@ -239,6 +244,7 @@ class PhanimPlayer extends HTMLElement {
     this.canvas.hidden = false;
     this.poster.hidden = this.fallbackSlot.hidden = true;
     this.dataset.state = "playing";
+    if (!this.readyToDraw) this.resetClock();
   }
 }
 

@@ -10,8 +10,7 @@ export function mountPlayback(root, duration, draw, onError) {
   const scrubber = root.querySelector("#scrubber");
   const readout = root.querySelector("#time-readout");
   const loop = root.querySelector("#loop");
-  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
-  let playing = !reduced.matches,
+  let playing = true,
     time = 0,
     direction = 1,
     last = 0,
@@ -89,10 +88,6 @@ export function mountPlayback(root, duration, draw, onError) {
   loop.onchange = () => {
     direction = 1;
   };
-  function preference() {
-    if (reduced.matches) setPlaying(false);
-  }
-  reduced.addEventListener("change", preference);
   setPlaying(playing);
   frame = requestAnimationFrame(tick);
   return {
@@ -117,7 +112,6 @@ export function mountPlayback(root, duration, draw, onError) {
       cancelAnimationFrame(frame);
       play.onclick = null;
       if (preview) preview.onclick = null;
-      reduced.removeEventListener("change", preference);
     },
   };
 }

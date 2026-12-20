@@ -10,7 +10,7 @@ const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 
 function tick(now) {
   frame = 0;
-  if (document.hidden || reduced.matches) return;
+  if (document.hidden) return;
   for (const player of players) {
     if (!player.readyToDraw) continue;
     try {
@@ -25,7 +25,6 @@ function tick(now) {
 export function wake() {
   const active =
     !document.hidden &&
-    !reduced.matches &&
     [...players].some((player) => player.readyToDraw);
   if (active && !frame) frame = requestAnimationFrame(tick);
   else if (!active && frame) {

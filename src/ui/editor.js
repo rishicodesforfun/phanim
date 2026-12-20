@@ -28,10 +28,8 @@ import { MaskPainter } from "./mask-painter.js";
 import { exportDialog } from "./export-dialog.js";
 import { validatePreset } from "./presets.js";
 
-const originalPreview = {
-  id: "$original-preview",
-  glsl: "vec4 effect(vec2 p) { return sampleImage(p); }",
-};
+const defaultPreview = effects.find((effect) => effect.id === "kenburns");
+const defaultPreviewParams = effectDefaults(defaultPreview);
 
 export function editor(
   root,
@@ -200,8 +198,8 @@ export function editor(
         }
       }
       renderer.render(
-        !hasStyle && !trial ? originalPreview : whole ? trial.effect : effect,
-        !hasStyle && !trial ? {} : renderParams,
+        !hasStyle && !trial ? defaultPreview : whole ? trial.effect : effect,
+        !hasStyle && !trial ? defaultPreviewParams : renderParams,
         style,
         time,
         { layers },
@@ -450,6 +448,7 @@ export function editor(
   function pickEffect(id) {
     const shader = effects.find((e) => e.id === id);
     if (!shader) return;
+    if (!hasStyle) playback.play();
     hasStyle = true;
     editorRoot.dataset.hasStyle = "true";
     const layer = selectedLayer();
