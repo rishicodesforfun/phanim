@@ -44,12 +44,6 @@
     0 0 28px rgba(143, 116, 255, 0.42);
   animation: brand-drift 8s ease-in-out infinite alternate;
 }
-.site-header > .wordmark::after {
-  width: 10px;
-  height: 10px;
-  box-shadow: 0 0 18px rgba(153, 180, 255, 0.75);
-  animation: brand-pulse 5s ease-in-out infinite alternate;
-}
 @keyframes brand-halo {
   to {
     opacity: 0.72;
@@ -64,12 +58,6 @@
       0 0 32px rgba(115, 218, 255, 0.48);
   }
 }
-@keyframes brand-pulse {
-  to {
-    opacity: 0.72;
-    transform: scale(1.25);
-  }
-}
 .site-header nav {
   gap: 24px;
 }
@@ -80,12 +68,6 @@
   font-size: 22px;
   font-weight: 650;
   letter-spacing: -0.045em;
-}
-.wordmark::after {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: linear-gradient(120deg, var(--violet), var(--cyan));
 }
 .hero {
   min-height: 100svh;

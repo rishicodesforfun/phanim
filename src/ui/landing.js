@@ -15,7 +15,7 @@ import { mountFileDrop } from "./components/file-drop.js";
 import { choosePhotoIntent } from "./photo-intent.js";
 
 export const wordmark =
-  '<a class="wordmark" href="#" aria-label="phanim home">phanim<span aria-hidden="true"></span></a>';
+  '<a class="wordmark" href="#" aria-label="phanim home">phanim</a>';
 function command(label) {
   return `<div class="command-bar glass glass-2"><div class="command-search"></div>
     ${Button({ label, glyph: "upload", variant: "primary" })}</div>`;

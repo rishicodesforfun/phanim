@@ -5,13 +5,6 @@
   white-space: nowrap;
   display: inline-flex;
   align-items: center;
-  gap: 9px;
-}
-.wordmark:after {
-  content: "";
-  height: 6px;
-  width: 6px;
-  background: var(--accent);
 }
 .site-header {
   height: var(--header-size);
