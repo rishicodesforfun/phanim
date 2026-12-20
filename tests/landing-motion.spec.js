@@ -49,9 +49,43 @@ test("Signal Hill animates and suspends rendering offscreen", async ({
   const hidden = await snapshot(canvas);
   await page.waitForTimeout(180);
   expect(await snapshot(canvas)).toBe(hidden);
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+  await expect.poll(() => snapshot(canvas)).not.toBe(hidden);
 });
 
-test("the background and artwork animate with reduced motion enabled", async ({
+test("the ASCII landscape keeps moving across navigation while the scene font is pending", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 720 });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.addInitScript(() => {
+    const load = document.fonts.load.bind(document.fonts);
+    document.fonts.load = (font, ...args) => font.includes("Geist Mono")
+      ? new Promise(() => {})
+      : load(font, ...args);
+  });
+  await page.goto("./");
+  const canvas = page.locator("#signal-hill");
+  async function expectMovingLandscape() {
+    const first = await snapshot(canvas);
+    await expect.poll(() => snapshot(canvas)).not.toBe(first);
+    const second = await snapshot(canvas);
+    await expect.poll(() => snapshot(canvas)).not.toBe(second);
+  }
+  await expectMovingLandscape();
+  await page.getByRole("button", { name: "Try the sample cover" }).click();
+  await expect(page.locator(".editor")).toBeVisible();
+  await expectMovingLandscape();
+  await page.setViewportSize({ width: 412, height: 800 });
+  await expect.poll(() => canvas.evaluate(el => {
+    const bounds = el.getBoundingClientRect();
+    return Math.abs((el.width / el.height) / (bounds.width / bounds.height) - 1);
+  })).toBeLessThan(0.08);
+  await expectMovingLandscape();
+  await page.locator(".editor .wordmark").click();
+  await expect(page.locator(".hero")).toBeVisible();
+  await expectMovingLandscape();
+});
+
+test("reduced motion animates the landscape while the artwork demo waits for play", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -112,11 +146,14 @@ test("the background and artwork animate with reduced motion enabled", async ({
   const first = await snapshot(canvas);
   await expect.poll(() => snapshot(canvas)).not.toBe(first);
   const embed = page.locator("phanim-player");
+  await expect(embed).toHaveAttribute("data-state", "poster");
+  await page.getByRole("button", { name: "Play demo" }).click();
   await expect(embed).toHaveAttribute("data-state", "playing");
   const art = embed.locator("canvas");
   const artwork = await snapshot(art);
   await expect.poll(() => snapshot(art)).not.toBe(artwork);
-  await expect(page.getByRole("button", { name: /^(Play|Pause) animations$/ })).toHaveCount(0);
+  await page.getByRole("button", { name: "Pause demo" }).click();
+  await expect(embed).toHaveAttribute("data-state", "paused");
   await expect(page.locator(".theme-toggle")).toHaveCount(0);
   await expect(page.locator("html")).toHaveCSS("color-scheme", "dark");
 });
@@ -126,7 +163,10 @@ test("the editor autoplays before and after choosing a style with reduced motion
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("./");
-  await page.getByRole("button", { name: "or try the sample cover" }).click();
+  await page.getByRole("button", { name: "Try the sample cover" }).click();
+  const background = page.locator("#signal-hill");
+  const sceneFrame = await snapshot(background);
+  await expect.poll(() => snapshot(background)).not.toBe(sceneFrame);
   const canvas = page.locator("#preview");
   const first = await snapshot(canvas);
   await expect.poll(() => snapshot(canvas)).not.toBe(first);

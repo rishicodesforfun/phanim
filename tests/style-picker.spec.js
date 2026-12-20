@@ -6,13 +6,13 @@ for (const width of [1100, 390]) {
     await page.goto("./");
     await page.locator("#sample").click();
     await page.getByRole("option", { name: "Zoom pulse", exact: true }).click();
-    const aspect = page.locator("#quick-aspect");
+    const aspect = page.locator(".quick-aspect");
     await aspect.scrollIntoViewIfNeeded();
-    await aspect.focus();
     const initial = await aspect.boundingBox();
     for (const ratio of ["9:16", "16:9", "1:1"]) {
-      await aspect.selectOption(ratio);
-      await expect(aspect).toBeFocused();
+      const option = aspect.getByRole("radio", { name: ratio });
+      await option.check();
+      await expect(option).toBeFocused();
       const bounds = await aspect.boundingBox();
       expect(Math.abs(bounds.y - initial.y)).toBeLessThan(2);
       const [w, h] = ratio.split(":").map(Number);
@@ -20,7 +20,7 @@ for (const width of [1100, 390]) {
       expect(frame.width / frame.height).toBeCloseTo(w / h, 2);
     }
     await page.locator("#tab-layers").click();
-    await expect(page.locator('[data-panel="layers"]')).toHaveAttribute("open", "");
+    await expect(page.locator('[data-panel="layers"]')).toBeVisible();
   });
 }
 
@@ -28,11 +28,12 @@ test("style choices preview in motion before edit controls appear", async ({ pag
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("./");
-  await page.getByRole("button", { name: "or try the sample cover" }).click();
+  await page.getByRole("button", { name: "Try the sample cover" }).click();
   const canvas = page.locator("#preview");
   const frame = () => canvas.evaluate((element) => element.toDataURL());
   await expect(page.locator("#style-menu")).toBeVisible();
-  await expect(page.locator("#settings-panel")).toBeHidden();
+  await expect(page.locator("#settings-panel")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Export", exact: true })).toBeDisabled();
   const image = await canvas.boundingBox();
   const styles = await page.locator(".editor-sidebar").boundingBox();
   expect(image.x + image.width).toBeLessThan(styles.x);
@@ -54,7 +55,7 @@ test("hover and arrow previews render on the image, cancel, and commit one undo 
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("./");
-  await page.getByRole("button", { name: "or try the sample cover" }).click();
+  await page.getByRole("button", { name: "Try the sample cover" }).click();
   const trigger = page.locator("#style-picker");
   const canvas = page.locator("#preview");
   const frame = () => canvas.evaluate((element) => element.toDataURL());
@@ -71,7 +72,7 @@ test("hover and arrow previews render on the image, cancel, and commit one undo 
     page.getByRole("button", { name: "Undo", exact: true }),
   ).toBeDisabled();
   await expect(page.locator("#style-menu")).toBeVisible();
-  await expect(page.locator("#settings-panel")).toBeHidden();
+  await expect(page.locator("#settings-panel")).toBeVisible();
   const filter = page.getByRole("combobox", { name: "Find a style" });
   await filter.fill("Halftone");
   const option = page.getByRole("option", { name: "Halftone", exact: true });
@@ -111,7 +112,7 @@ test("touch preview requires Apply", async ({ browser, baseURL }) => {
   try {
     const page = await context.newPage();
     await page.goto("./");
-    await page.getByRole("button", { name: "or try the sample cover" }).tap();
+    await page.getByRole("button", { name: "Try the sample cover" }).tap();
     const trigger = page.locator("#style-picker");
     await expect(page.locator("#style-menu")).toBeVisible();
     await page

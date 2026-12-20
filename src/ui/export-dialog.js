@@ -10,6 +10,7 @@ import { Button } from "./components/button.js";
 import { Modal } from "./components/modal.js";
 import { Tabs, mountTabs } from "./components/tabs.js";
 import { embedExportMarkup, mountEmbedExport } from "./embed-export.js";
+import { exportProfile, exportProfiles } from "../export/profiles.js";
 
 export function exportDialog({
   image,
@@ -48,10 +49,15 @@ export function exportDialog({
     <div id="output-panel" role="tabpanel" aria-labelledby="option-website">
       ${embedExportMarkup(layers)}
       <div class="media-export" hidden>
+        <label class="control">Export preset<select id="export-profile">
+          <option value="">Custom</option>
+          ${Object.entries(exportProfiles).map(([id, profile]) => `<option value="${id}">${profile.label}</option>`).join("")}
+        </select></label>
         ${Tabs(
           "Media format",
           [
             ["webm", "WebM"],
+            ["mp4", "MP4"],
             ["gif", "GIF"],
             ["png", "PNG ZIP"],
           ],
@@ -72,7 +78,7 @@ export function exportDialog({
       </div>
     </div>
     <p id="export-error" class="inline-error" role="alert"></p>
-    <button id="start-export" class="primary export-start">Build website ZIP</button>
+    <div class="media-actions"><button id="start-export" class="primary export-start">Build website ZIP</button></div>
     <button id="save-png" class="quiet" hidden>Save PNG ZIP to disk</button>
     <div class="export-progress" hidden><progress value="0" max="1" aria-label="Export progress"></progress>
       <p class="export-status" role="status"></p><button id="cancel-export" class="quiet">Cancel export</button>
@@ -81,7 +87,7 @@ export function exportDialog({
   );
   dialog.classList.add("glass", "glass-3");
   const q = (selector) => dialog.querySelector(selector);
-  const hover = mountEmbedExport(
+  const embed = mountEmbedExport(
     dialog,
     effect,
     params,
@@ -96,6 +102,8 @@ export function exportDialog({
   const status = q(".export-status");
   const error = q("#export-error");
   const cancel = q("#cancel-export");
+  const profileSelect = q("#export-profile");
+  const profile = () => exportProfiles[profileSelect.value];
   let resultDialog, frameUrl;
 
   function closeResult() {
@@ -107,7 +115,7 @@ export function exportDialog({
     download.hidden = true;
   }
 
-  function showResult(firstFrame) {
+  function showResult(firstFrame, outputFormat, filename) {
     resultDialog = Modal(
       "Export complete",
       `
@@ -115,7 +123,7 @@ export function exportDialog({
       <div class="result-layout"><figure></figure><div class="result-actions"></div></div>`,
     );
     resultDialog.classList.add("glass", "glass-3", "export-result");
-    const media = document.createElement(format === "webm" ? "video" : "img");
+    const media = document.createElement(["webm", "mp4"].includes(outputFormat) ? "video" : "img");
     if (media instanceof HTMLVideoElement) {
       media.controls = media.muted = media.playsInline = true;
       media.autoplay = !matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -125,6 +133,25 @@ export function exportDialog({
     media.src = frameUrl || url;
     resultDialog.querySelector("figure").append(media);
     resultDialog.querySelector(".result-actions").append(download);
+    if (outputFormat === "gif") {
+      const markdown = document.createElement("textarea");
+      markdown.rows = 3;
+      markdown.readOnly = true;
+      markdown.setAttribute("aria-label", "README Markdown");
+      markdown.value = `![Animated artwork](./${filename})`;
+      const copy = document.createElement("button");
+      copy.textContent = "Copy README Markdown";
+      copy.onclick = async () => {
+        try {
+          await navigator.clipboard.writeText(markdown.value);
+          toast("Markdown copied.");
+        } catch {
+          markdown.focus();
+          markdown.select();
+        }
+      };
+      resultDialog.querySelector(".result-actions").append(markdown, copy);
+    }
     const dismiss = () => {
       closeResult();
       start.focus();
@@ -143,7 +170,7 @@ export function exportDialog({
     if (url) URL.revokeObjectURL(url);
     let currentHover = initialHover ?? null;
     try {
-      currentHover = hover();
+      currentHover = embed.readHover();
     } catch {}
     dialog.close();
     dialog.remove();
@@ -165,38 +192,52 @@ export function exportDialog({
   const pngSize = () => Number(q("[data-key=pngSize]").value);
   function update() {
     const website = mode === "website";
+    const preset = profile();
+    const outputFormat = preset?.format ?? format;
     q(".embed-export").hidden = !website;
     q(".media-export").hidden = website;
-    start.textContent = website ? "Build website ZIP" : "Export clip";
+    const actions = q(website ? ".website-actions" : ".media-actions");
+    if (start.parentElement !== actions) actions.append(start, progress, download);
+    start.textContent = website ? "Build website ZIP" : preset === exportProfiles.release ? "Build release pack" : "Export clip";
     const supported = supportedWebM();
-    const alpha =
-      format !== "webm" || supported.some((type) => type.includes("vp9"));
+    const alpha = ["gif", "png"].includes(outputFormat) ||
+      (outputFormat === "webm" && supported.some((type) => type.includes("vp9")));
     const toggle = q("[data-key=transparent]");
-    toggle.disabled = !alpha || busy;
+    toggle.disabled = !alpha || busy || preset?.transparent === true;
     toggle.closest("label").title = alpha
       ? "Preserves existing transparent pixels."
-      : "No VP9 encoder available. Use GIF or PNG for transparency.";
+      : "Use GIF or PNG for transparency.";
     if (!alpha) toggle.checked = false;
-    const png = !website && format === "png";
+    const png = !website && outputFormat === "png";
+    q(".media-export > .tabs").hidden = !!preset;
+    q("[data-key=fps]").closest("label").hidden = !!preset;
+    q("[data-key=duration]").closest("label").hidden = !!preset?.duration;
+    q("[data-key=aspect]").closest("label").hidden = !!preset?.aspect || outputFormat === "zip";
     q("#png-size").hidden = !png;
     savePng.hidden = !png || typeof window.showSaveFilePicker !== "function";
     savePng.disabled = busy;
-    q("#format-note").textContent = {
+    const mp4 = "VideoEncoder" in window;
+    q("#format-note").textContent = preset
+      ? preset.note + (!mp4 && ["mp4", "zip"].includes(outputFormat) ? " This browser has no WebCodecs encoder." : "")
+      : {
       webm: supported.length
         ? "1080px max. Keep this tab visible during recording. VP9 alpha playback varies by browser."
         : "WebM recording is unavailable here. Choose GIF or PNG ZIP.",
       gif: "480px max. GIF uses 256 colors and binary transparency.",
+      mp4: mp4 ? "H.264 video · 1080px max for custom exports." : "This browser has no WebCodecs encoder.",
       png: png
         ? `Up to approximately ${Math.ceil(estimatePngZipBytes(image, mediaOptions(), pngSize()) / 1024 ** 2)} MB before PNG compression. Downloads over 256 MB estimated size need a smaller size or direct disk saving.`
         : "",
     }[format];
     start.disabled =
-      busy || (!website && format === "webm" && !supported.length);
+      busy || (!website && ((outputFormat === "webm" && !supported.length) ||
+        (["mp4", "zip"].includes(outputFormat) && !mp4)));
   }
   function resetOutput() {
     if (url) URL.revokeObjectURL(url);
     url = null;
     download.hidden = progress.hidden = true;
+    embed.setIntegrity(null);
     error.textContent = "";
   }
   mountTabs(q(".tabs"), (next) => {
@@ -219,6 +260,10 @@ export function exportDialog({
     if (event.target.type === "range") refreshSlider(event.target);
     if (!busy) update();
   });
+  profileSelect.onchange = () => {
+    resetOutput();
+    update();
+  };
   cancel.onclick = () => controller?.abort();
 
   async function runExport(toDisk = false) {
@@ -237,6 +282,8 @@ export function exportDialog({
       element.disabled = true;
     });
     update();
+    const preset = profile();
+    const outputFormat = preset?.format ?? format;
     let writable;
     try {
       let blob, filename, label, firstFrame;
@@ -250,16 +297,17 @@ export function exportDialog({
           layers,
           mask,
           loop,
-          hover: hover(),
+          hover: embed.readHover(),
           signal: controller.signal,
         });
         blob = result.blob;
+        embed.setIntegrity(result.integrity);
         const kb = (bytes) => `${(bytes / 1024).toFixed(1)} KB`;
         status.textContent = `Player ${kb(result.sizes.player)} · Image ${kb(result.sizes.image)} · Masks ${kb(result.sizes.masks)} · Poster ${kb(result.sizes.poster)}`;
         label = "Download website ZIP";
         filename = "phanim-website.zip";
       } else {
-        filename = `phanim-${effect.id}.${format === "png" ? "zip" : format}`;
+        filename = `phanim-${profileSelect.value || effect.id}.${outputFormat === "png" ? "zip" : outputFormat}`;
         if (toDisk) {
           const handle = await window.showSaveFilePicker({
             suggestedName: filename,
@@ -273,7 +321,7 @@ export function exportDialog({
           controller.signal.throwIfAborted();
           writable = await handle.createWritable();
         }
-        blob = await exportClip({
+        const options = {
           writable,
           maxSize: format === "png" ? pngSize() : undefined,
           onFirstFrame: (frame) => {
@@ -284,7 +332,7 @@ export function exportDialog({
           params,
           layers,
           style: mediaOptions(),
-          format,
+          format: outputFormat,
           transparent: q("[data-key=transparent]").checked,
           signal: controller.signal,
           onCodec: (codec) => toast(`Recording with ${codec}.`),
@@ -292,12 +340,13 @@ export function exportDialog({
             q("progress").value = value;
             status.textContent = `Rendering · ${Math.round(value * 100)}%`;
           },
-        });
+        };
+        blob = await (preset ? exportProfile(preset, options) : exportClip(options));
         if (writable) {
           await writable.close();
           writable = null;
         }
-        label = `Download ${format === "png" ? "ZIP" : format.toUpperCase()}`;
+        label = `Download ${outputFormat === "png" ? "ZIP" : outputFormat.toUpperCase()}`;
         status.textContent = "Export complete.";
       }
       if (!dialog.isConnected) return;
@@ -308,7 +357,7 @@ export function exportDialog({
       download.download = filename;
       download.textContent = label;
       download.hidden = false;
-      if (mode === "media") showResult(firstFrame);
+      if (mode === "media" && outputFormat !== "zip") showResult(firstFrame, outputFormat, filename);
       download.focus();
     } catch (problem) {
       await writable?.abort().catch(() => {});

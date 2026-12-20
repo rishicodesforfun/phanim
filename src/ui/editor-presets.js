@@ -7,6 +7,7 @@ const prefix = "anim-album:";
 export function mountPresetMenu(panel, snapshot, apply, error) {
   const q = (selector) => panel.querySelector(selector);
   async function load(data) {
+    if (data.length > 3500000) throw new Error(layerCopy.invalidPreset);
     await apply(JSON.parse(data), !!q("#reuse-preset")?.checked);
   }
   panel.addEventListener("click", async (event) => {

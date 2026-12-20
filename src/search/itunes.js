@@ -1,5 +1,6 @@
 import { config } from "./config.js";
 import { RateLimit, limiter } from "./limiter.js";
+import { readResponseJSON } from "../engine/response-blob.js";
 export const countryCode = () =>
   navigator.language
     .split("-")
@@ -8,7 +9,7 @@ export const countryCode = () =>
 export function trusted(value, archive = false) {
   try {
     const url = new URL(value);
-    if (url.protocol !== "https:" || url.username || url.password) return null;
+    if (url.protocol !== "https:" || url.username || url.password || url.port) return null;
     if (url.hostname.endsWith(".mzstatic.com")) return url.href;
     if (
       archive &&
@@ -39,20 +40,24 @@ async function search(
   });
   const res = await fetch(`https://itunes.apple.com/search?${params}`, {
     signal,
+    credentials: "omit",
+    redirect: "error",
+    referrerPolicy: "no-referrer",
   });
   if (res.status === 403 || res.status === 429) throw new RateLimit();
   if (!res.ok) throw new Error("Apple search unavailable");
-  const { results = [] } = await res.json();
-  return results
+  const { results } = await readResponseJSON(res);
+  return (Array.isArray(results) ? results : []).slice(0, config.APPLE_LIMIT)
+    .filter((row) => row && typeof row.collectionName === "string")
     .map((row) => ({
       id: row.collectionId ?? row.trackId,
       title:
         entity === "song"
-          ? (row.trackName ?? row.collectionName)
+          ? (typeof row.trackName === "string" ? row.trackName : row.collectionName)
           : row.collectionName,
       album: row.collectionName,
-      artist: row.artistName ?? "",
-      year: row.releaseDate?.slice(0, 4),
+      artist: typeof row.artistName === "string" ? row.artistName : "",
+      year: typeof row.releaseDate === "string" ? row.releaseDate.slice(0, 4) : "",
       art100: trusted(row.artworkUrl100),
       country,
     }))

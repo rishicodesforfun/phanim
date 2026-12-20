@@ -212,9 +212,12 @@ export class MaskPainter {
     this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
     this.hasMask = !!data;
     if (data) {
-      const img = new Image();
-      img.src = data;
-      await img.decode();
+      let img = data;
+      if (typeof data === "string") {
+        img = new Image();
+        img.src = data;
+        await img.decode();
+      }
       this.ctx.drawImage(img, 0, 0);
     }
     this.publish();

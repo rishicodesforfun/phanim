@@ -1,5 +1,6 @@
 import { effects } from "../effects/index.js";
 import { escapeHTML } from "./components/text.js";
+import { thumbnails } from "./thumbnails.js";
 
 const groups = [
   ["motion", "Motion"],
@@ -10,7 +11,7 @@ const groups = [
 export const stylePickerMarkup = `<div class="style-picker">
   <button id="style-picker" type="button" aria-expanded="false" aria-controls="style-menu"><span>Style</span><strong></strong><span aria-hidden="true">⌄</span></button>
   <div id="style-menu" class="style-menu glass glass-3" hidden>
-    <label class="control">Find a style<input type="search" aria-label="Find a style" role="combobox" aria-controls="style-options" aria-expanded="false" aria-autocomplete="list" autocomplete="off"></label>
+    <label class="style-search"><span>Find a style</span><input type="search" role="combobox" aria-controls="style-options" aria-expanded="false" aria-autocomplete="list" autocomplete="off"></label>
     <div id="style-options" role="listbox" aria-label="Animation styles"></div>
     <p class="style-empty" role="status" hidden>No styles match your search.</p>
     <button type="button" class="primary style-apply" hidden>Apply</button>
@@ -18,7 +19,7 @@ export const stylePickerMarkup = `<div class="style-picker">
   <span class="style-preview" role="status" hidden>Previewing</span>
 </div>`;
 
-export function mountStylePicker(root, { getEffect, hasStyle, preview, commit }) {
+export function mountStylePicker(root, { getEffect, hasStyle, preview, commit, image }) {
   const trigger = root.querySelector("#style-picker");
   const menu = root.querySelector("#style-menu");
   const input = menu.querySelector("input");
@@ -30,7 +31,8 @@ export function mountStylePicker(root, { getEffect, hasStyle, preview, commit })
     timer,
     pending,
     current,
-    touch = false;
+    touch = false,
+    renderThumbnails;
 
   function update() {
     const effect = getEffect();
@@ -62,7 +64,7 @@ export function mountStylePicker(root, { getEffect, hasStyle, preview, commit })
         <p class="eyebrow" aria-hidden="true">${label}</p>${group
           .map(
             (effect) =>
-              `<div id="style-${effect.id}" role="option" aria-selected="false" data-style="${effect.id}" ${hasStyle() && effect.id === current ? 'data-current="true"' : ""}>${escapeHTML(effect.name)}</div>`,
+              `<div id="style-${effect.id}" role="option" aria-selected="false" data-style="${effect.id}" ${hasStyle() && effect.id === current ? 'data-current="true"' : ""}><canvas width="144" height="144" data-thumbnail="${effect.id}" aria-hidden="true"></canvas><span>${escapeHTML(effect.name)}</span></div>`,
           )
           .join("")}</div>`
           : "";
@@ -71,6 +73,8 @@ export function mountStylePicker(root, { getEffect, hasStyle, preview, commit })
     options = [...list.querySelectorAll("[role=option]")];
     menu.querySelector(".style-empty").hidden = !!options.length;
     list.scrollTop = 0;
+    if (renderThumbnails) renderThumbnails.refresh();
+    else if (options.length) renderThumbnails = thumbnails(list, image(), null, { maxLive: 6, posters: true });
   }
   function close(focus = false) {
     if (menu.hidden) return;
@@ -80,7 +84,7 @@ export function mountStylePicker(root, { getEffect, hasStyle, preview, commit })
     clear();
     if (focus) trigger.focus();
   }
-  function open() {
+  function open(focusSearch = false) {
     update();
     input.value = "";
     touch = false;
@@ -88,7 +92,11 @@ export function mountStylePicker(root, { getEffect, hasStyle, preview, commit })
     trigger.setAttribute("aria-expanded", "true");
     input.setAttribute("aria-expanded", "true");
     renderList();
-    input.focus();
+    if (focusSearch) input.focus({ preventScroll: true });
+  }
+  function search() {
+    if (menu.hidden) open(true);
+    else input.focus({ preventScroll: true });
   }
   function highlight(option, immediate = false) {
     const id = option?.dataset.style;
@@ -114,7 +122,7 @@ export function mountStylePicker(root, { getEffect, hasStyle, preview, commit })
     close(true);
     if (id !== current || !hasStyle()) commit(id);
   }
-  trigger.onclick = () => (menu.hidden ? open() : close());
+  trigger.onclick = () => (menu.hidden ? open(!matchMedia("(pointer: coarse)").matches) : close());
   input.oninput = renderList;
   menu.onkeydown = (event) => {
     if (event.key === "Escape") {
@@ -187,8 +195,15 @@ export function mountStylePicker(root, { getEffect, hasStyle, preview, commit })
     update,
     close,
     open,
+    search,
+    setImage() {
+      renderThumbnails?.();
+      renderThumbnails = null;
+      if (!menu.hidden) renderList();
+    },
     destroy() {
       clearTimeout(timer);
+      renderThumbnails?.();
       document.removeEventListener("pointerdown", outside);
     },
   };

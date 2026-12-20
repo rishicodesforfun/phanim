@@ -6,7 +6,6 @@ export function mountSceneControls(hero) {
   const scene = mountScene(hero.querySelector("#signal-hill"), {
     hero,
     bloom: hero.querySelector(".scene-bloom"),
-    alwaysAnimate: true,
   });
   const testMode =
     import.meta.env.DEV ||

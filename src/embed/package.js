@@ -1,6 +1,7 @@
 import { zip } from "fflate";
 import { Renderer } from "../engine/renderer.js";
 import { dimensions } from "../engine/state.js";
+import { readResponseBlob } from "../engine/response-blob.js";
 import {
   readRecipe,
   embedCode,
@@ -117,9 +118,15 @@ export async function embedPackage({
   ]);
   const player = await fetch(`${import.meta.env.BASE_URL}${playerName}`, {
     signal,
+    credentials: "omit",
+    redirect: "error",
   });
   if (!player.ok) throw new Error("Could not download the phanim player.");
-  const playerBytes = new Uint8Array(await player.arrayBuffer());
+  const playerBlob = await readResponseBlob(player, 512 * 1024);
+  const playerBytes = new Uint8Array(await playerBlob.arrayBuffer());
+  const hash = new Uint8Array(await crypto.subtle.digest("SHA-384", playerBytes));
+  const integrity = "sha384-" + btoa(String.fromCharCode(...hash));
+  const snippet = embedCode(undefined, undefined, undefined, integrity);
   signal?.throwIfAborted();
   files[playerName] = playerBytes;
   if (hover) recipe.hover.to = normalized.hover.to;
@@ -128,7 +135,7 @@ export async function embedPackage({
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>phanim animation</title>
 <style>body{margin:24px auto;padding:0 16px;max-width:640px}phanim-player{display:block;width:100%;aspect-ratio:${w}/${h}}phanim-player>img{display:block;width:100%;height:100%;object-fit:contain}</style>
-${embedCode().replace("></phanim-player>", '><img src="./poster.png" alt="Animated image"></phanim-player>')}
+${snippet.replace("></phanim-player>", '><img src="./poster.png" alt="Animated image"></phanim-player>')}
 </html>
 `);
   files["README.txt"] = encode(
@@ -141,6 +148,7 @@ ${embedCode().replace("></phanim-player>", '><img src="./poster.png" alt="Animat
   signal?.throwIfAborted();
   return {
     blob,
+    integrity,
     sizes: {
       player: playerBytes.length,
       image: files[recipe.image][0].length,

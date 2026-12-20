@@ -25,7 +25,7 @@ for (const [width, height] of [
         () => document.documentElement.scrollWidth <= innerWidth,
       ),
     ).toBe(true);
-    await expect(page.locator("h1")).toHaveText("Make any photo interactive.");
+    await expect(page.locator("h1")).toHaveText("Animate your album cover.");
     await fs.mkdir(artifactDir, { recursive: true });
     await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
     await page.waitForTimeout(150);
@@ -33,7 +33,7 @@ for (const [width, height] of [
       path: `${artifactDir}/landing-${width}x${height}.png`,
       fullPage: false,
     });
-    await page.getByRole("button", { name: "or try the sample cover" }).click();
+    await page.getByRole("button", { name: "Try the sample cover" }).click();
     await page.getByRole("option", { name: "Pixelate/Depixelate", exact: true }).click();
     await expect(page.locator("#preview")).toBeVisible();
     await page.waitForTimeout(600);
@@ -240,7 +240,7 @@ test("every shader renders, masks composite correctly, GIF and ZIP encode real f
 
 test("WebM dialog produces a decodable download", async ({ page }) => {
   await page.goto("./");
-  await page.getByRole("button", { name: "or try the sample cover" }).click();
+  await page.getByRole("button", { name: "Try the sample cover" }).click();
   await page.getByRole("option", { name: "Pixelate/Depixelate", exact: true }).click();
   await page.getByRole("button", { name: "Export", exact: true }).click();
   await page.getByRole("tab", { name: "Download media", exact: true }).click();
@@ -362,7 +362,7 @@ test("WebGL unavailable shows an actionable inline error", async ({ page }) => {
     };
   });
   await page.goto("./");
-  await page.getByRole("button", { name: "or try the sample cover" }).click();
+  await page.getByRole("button", { name: "Try the sample cover" }).click();
   await expect(page.locator("#landing-error")).toContainText(
     "Enable hardware acceleration",
   );

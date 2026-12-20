@@ -139,7 +139,7 @@ export async function makeLayer(
   }
   return {
     id,
-    name: String(settings.name || "Element").slice(0, 48),
+    name: typeof settings.name === "string" && settings.name ? settings.name.slice(0, 48) : "Element",
     mask,
     plate: mask ? await buildPlate(image, mask) : null,
     ...bounds,

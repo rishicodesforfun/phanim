@@ -19,7 +19,7 @@ const markup = `<style>
 <slot></slot><img part="poster" referrerpolicy="no-referrer" hidden><canvas part="canvas" role="img" hidden></canvas>`;
 
 class PhanimPlayer extends HTMLElement {
-  static observedAttributes = ["src", "poster", "alt"];
+  static observedAttributes = ["src", "poster", "alt", "paused", "autoplay"];
 
   constructor() {
     super();
@@ -88,6 +88,12 @@ class PhanimPlayer extends HTMLElement {
   attributeChangedCallback(name) {
     if (!this.isConnected || !this.observer) return;
     if (name === "src") this.start();
+    else if (name === "autoplay") this.motion();
+    else if (name === "paused") {
+      this.resetClock();
+      if (this.hasAttribute("paused")) this.dataset.state = "paused";
+      wake();
+    }
     else this.updatePoster();
   }
 
@@ -220,6 +226,7 @@ class PhanimPlayer extends HTMLElement {
   get readyToDraw() {
     return (
       this.visible &&
+      !this.hasAttribute("paused") &&
       this.motionAllowed &&
       this.scene &&
       !this.failed &&

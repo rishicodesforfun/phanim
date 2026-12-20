@@ -20,6 +20,20 @@ export function celestial(scene, phase) {
         starLight * pulse,
       );
     }
+    const flight = (phase - 0.36) / 0.095;
+    if (night > 0 && flight > 0 && flight < 1) {
+      const x = Math.round(cols * (0.17 + flight * 0.21));
+      const y = Math.round(rows * (0.045 + flight * 0.12));
+      const glow = night * (1 - mood.storm) * Math.sin(Math.PI * flight);
+      for (let tail = 4; tail >= 0; tail--)
+        scene.plot(
+          x - tail,
+          y - Math.round((tail * rows * 0.12) / (cols * 0.21)),
+          tail === 0 ? "*" : ".",
+          color.star,
+          glow * (1 - tail / 5),
+        );
+    }
   }
   const light = 1 - mood.storm;
   if (light < 0.02) return;

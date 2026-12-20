@@ -45,7 +45,9 @@ Screenshots are in `artifacts/` for Chrome and browser-named subdirectories for 
 
 VP9 MIME support does **not** prove that a browser's MediaRecorder retains alpha, nor that its video decoder displays alpha. WebM alpha round-trip is not certified here. The UI only offers the WebM transparency toggle when VP9 is advertised and explains that PNG is the reliable lossless option. Firefox's VP8-only path disables the toggle. Transparency preserves existing source alpha; it does not remove an opaque image background.
 
-GIF supports binary alpha and 256 colors. Frame delays use cumulative centisecond rounding to keep the requested total duration; players can still impose their own minimum delay, especially at 60 FPS. PNG preserves full alpha and exact frame order. No MP4 encoder is included.
+GIF supports binary alpha and 256 colors. Frame delays use cumulative centisecond rounding to keep the requested duration. Players can impose their own minimum delay, especially at 60 FPS. PNG preserves full alpha and exact frame order.
+
+On 20 December 2026, Playwright Chromium encoded and decoded an H.264 MP4 through WebCodecs. Installed Chrome built the release ZIP with a square MP4, a vertical MP4, and a GIF. H.264 export depends on the browser and device offering the encoder at the selected resolution.
 
 ## Reproduce
 

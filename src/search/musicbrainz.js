@@ -1,5 +1,6 @@
 import { config } from "./config.js";
 import { normalize } from "./rank.js";
+import { readResponseJSON } from "../engine/response-blob.js";
 let queue = Promise.resolve(),
   last = 0;
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -18,7 +19,7 @@ function request(query, signal) {
     const fetchOnce = () => {
       signal.throwIfAborted();
       last = Date.now();
-      return fetch(url, { signal });
+      return fetch(url, { signal, credentials: "omit", redirect: "error", referrerPolicy: "no-referrer" });
     };
     let response = await fetchOnce();
     if (response.status === 503) {
@@ -26,23 +27,26 @@ function request(query, signal) {
       response = await fetchOnce();
     }
     if (!response.ok) throw new Error("MusicBrainz is busy");
-    const json = await response.json();
-    return (json["release-groups"] ?? [])
+    const json = await readResponseJSON(response);
+    const rows = json?.["release-groups"];
+    return (Array.isArray(rows) ? rows : []).slice(0, config.MB_LIMIT)
       .filter(
         (row) =>
-          row.score >= config.MB_SCORE &&
+          row?.score >= config.MB_SCORE &&
           row["primary-type"] === "Album" &&
-          /^[\da-f-]{36}$/i.test(row.id),
+          /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(row.id) &&
+          typeof row.title === "string",
       )
       .map((row) => ({
         id: row.id,
         archiveId: row.id,
         title: row.title,
         artist:
-          row["artist-credit"]
-            ?.map((credit) => credit.name + (credit.joinphrase || ""))
-            .join("") ?? "",
-        year: row["first-release-date"]?.slice(0, 4),
+          (Array.isArray(row["artist-credit"]) ? row["artist-credit"] : [])
+            .filter((credit) => typeof credit?.name === "string")
+            .map((credit) => credit.name + (typeof credit.joinphrase === "string" ? credit.joinphrase : ""))
+            .join(""),
+        year: typeof row["first-release-date"] === "string" ? row["first-release-date"].slice(0, 4) : "",
         art100: `https://coverartarchive.org/release-group/${row.id}/front-250`,
       }));
   });

@@ -23,8 +23,8 @@ for (const [width, height] of widths) {
     await expect(page.locator(".site-header button")).toHaveCount(0);
     const header = page.locator(".site-header");
     await expect(header).not.toHaveClass(/glass/);
-    const logo = await header.locator(".wordmark").boundingBox();
-    expect(Math.abs(logo.x + logo.width / 2 - width / 2)).toBeLessThan(2);
+    await expect(header.locator(".wordmark")).toBeInViewport();
+    await expect(header.getByRole("link", { name: /^(Examples|How it works)$/ })).toHaveCount(0);
     await page.evaluate(() => window.scrollTo({ top: 180, behavior: "instant" }));
     await expect(header.locator(".wordmark")).not.toBeInViewport();
     await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
@@ -36,13 +36,11 @@ for (const [width, height] of widths) {
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-      "Make any photo interactive.",
+      "Animate your album cover.",
     );
-    await expect(
-      page.locator(
-        "#effects, #how, #faq, .effect-bento, #showcase, .export-strip, .closing-section",
-      ),
-    ).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "Try an example" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "How it works" })).toBeVisible();
+    if (width === 1440) await expect(page.locator(".embed-demo")).toBeInViewport();
     const shoot = async (name, locator) => {
       if (width === 768) return;
       await fs.mkdir(folder, { recursive: true });
@@ -83,7 +81,7 @@ for (const [width, height] of widths) {
         await shoot(season);
       }
     }
-    await page.getByRole("button", { name: "or try the sample cover" }).click();
+    await page.getByRole("button", { name: "Try the sample cover" }).click();
     await expect(page.locator("#preview")).toBeVisible();
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),

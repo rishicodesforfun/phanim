@@ -1,4 +1,4 @@
-﻿import { test, expect } from "@playwright/test";
+import { test, expect } from "@playwright/test";
 import fs from "node:fs/promises";
 
 const sample =
@@ -67,7 +67,7 @@ for (const [width, height] of [
     await page.getByRole("button", { name: "Animate photo" }).click();
     await expect(page.locator("#preview")).toBeVisible();
     await page.locator(".editor-header .wordmark").click();
-    await page.getByRole("button", { name: "or try the sample cover" }).click();
+    await page.getByRole("button", { name: "Try the sample cover" }).click();
     await page.getByRole("option", { name: "Pixelate/Depixelate", exact: true }).click();
     for (let i = 0; i < 3; i++) {
       await page.locator("#tab-overlays").click();
@@ -229,7 +229,7 @@ test("layer presets restore masks and can retain styles without regions", async 
   page,
 }) => {
   await page.goto("./");
-  await page.getByRole("button", { name: "or try the sample cover" }).click();
+  await page.getByRole("button", { name: "Try the sample cover" }).click();
   await page.getByRole("option", { name: "Pixelate/Depixelate", exact: true }).click();
   await page.locator("#tab-overlays").click();
   await page.getByRole("button", { name: "Focus mask canvas" }).click();

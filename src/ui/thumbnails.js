@@ -110,6 +110,7 @@ export function thumbnails(
     cancelAnimationFrame(frame);
     io.disconnect();
     renderer.dispose();
+    renderer.gl.getExtension("WEBGL_lose_context")?.loseContext();
   };
   return Object.assign(stop, { refresh });
 }

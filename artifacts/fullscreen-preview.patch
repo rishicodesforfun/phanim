@@ -1,0 +1,481 @@
+diff --git a/src/main.js b/src/main.js
+index 08da725..e46c6a7 100644
+--- a/src/main.js
++++ b/src/main.js
+@@ -8,6 +8,7 @@ import "./ui/styles/product.css";
+ import "./ui/styles/reel.css";
+ import "./ui/styles/album.css";
+ import "./ui/styles/studio.css";
++import "./ui/styles/fullscreen.css";
+ import "./ui/styles/embed.css";
+ import { landing } from "./ui/landing.js";
+ import { toast } from "./ui/components.js";
+diff --git a/src/ui/editor-fullscreen.js b/src/ui/editor-fullscreen.js
+new file mode 100644
+index 0000000..5833d25
+--- /dev/null
++++ b/src/ui/editor-fullscreen.js
+@@ -0,0 +1,107 @@
++export function mountFullscreen(root, refreshPreview) {
++  const dialog = root.querySelector(".fullscreen-preview");
++  const viewport = root.querySelector(".preview-viewport");
++  const stage = root.querySelector(".preview-stage");
++  const enter = root.querySelector("#fullscreen");
++  const exit = root.querySelector("#exit-fullscreen");
++  const controls = root.querySelector(".fullscreen-transport");
++  const exportButton = root.querySelector("#export");
++  const transport = exportButton.parentElement;
++  const playback = [...transport.children].filter(
++    (element) => element !== exportButton,
++  );
++  const loop = root.querySelector("#loop").closest("label");
++  const hover = root.querySelector("#test-hover").closest("label");
++  const settings = loop.parentElement;
++  const listeners = new AbortController();
++  let idleTimer;
++  let native = false;
++
++  function showControls() {
++    dialog.classList.remove("controls-idle");
++    clearTimeout(idleTimer);
++    idleTimer = setTimeout(() => dialog.classList.add("controls-idle"), 2000);
++  }
++
++  function open() {
++    controls.hidden = false;
++    enter.hidden = true;
++    exit.before(...playback, loop, hover);
++    dialog.append(stage);
++    dialog.showModal();
++    exit.focus({ preventScroll: true });
++    refreshPreview();
++    showControls();
++    // The modal also fills the viewport if the browser declines native fullscreen.
++    if (document.fullscreenEnabled) stage.requestFullscreen?.().catch(() => {});
++  }
++
++  function close(restoreFocus = true) {
++    if (!dialog.open) return;
++    native = false;
++    clearTimeout(idleTimer);
++    dialog.close();
++    transport.prepend(...playback);
++    settings.prepend(loop);
++    settings.append(hover);
++    viewport.append(stage);
++    controls.hidden = true;
++    enter.hidden = false;
++    if (restoreFocus) {
++      refreshPreview();
++      enter.focus({ preventScroll: true });
++    }
++  }
++
++  function leave() {
++    if (document.fullscreenElement === stage) {
++      document.exitFullscreen().then(
++        () => close(),
++        () => close(),
++      );
++    } else close();
++  }
++
++  function fullscreenChanged() {
++    if (document.fullscreenElement === stage) {
++      native = true;
++      if (!dialog.open) document.exitFullscreen().catch(() => {});
++    } else if (native) close();
++  }
++
++  function toggle() {
++    if (dialog.open) leave();
++    else open();
++  }
++
++  enter.onclick = toggle;
++  exit.onclick = leave;
++  dialog.oncancel = (event) => {
++    event.preventDefault();
++    leave();
++  };
++  for (const event of [
++    "pointermove",
++    "pointerdown",
++    "pointerup",
++    "keydown",
++    "focusin",
++  ]) {
++    dialog.addEventListener(event, showControls, { signal: listeners.signal });
++  }
++  document.addEventListener("fullscreenchange", fullscreenChanged, {
++    signal: listeners.signal,
++  });
++  return {
++    get active() {
++      return dialog.open;
++    },
++    toggle,
++    destroy() {
++      listeners.abort();
++      if (document.fullscreenElement === stage)
++        document.exitFullscreen().catch(() => {});
++      close(false);
++    },
++  };
++}
+diff --git a/src/ui/editor-layout.js b/src/ui/editor-layout.js
+index 29c43ba..25e020f 100644
+--- a/src/ui/editor-layout.js
++++ b/src/ui/editor-layout.js
+@@ -35,10 +35,16 @@ export function editorLayout() {
+           </div>
+           <div class="preview-top"><p class="eyebrow">Live preview</p><span class="caption" id="preview-size"></span></div>
+           <div class="preview-viewport"><div class="preview-stage">
+-            <canvas id="preview" aria-label="Animated album cover"></canvas>
+-            <div class="preview-pulse" aria-hidden="true"></div>
+-            <canvas id="mask-overlay" tabindex="0" aria-label="Mask canvas. Arrow keys move the brush. Enter paints or places a shape." hidden></canvas>
+-            <canvas id="selection-overlay" tabindex="0" aria-label="${layerCopy.instruction}" hidden></canvas>
++            <div class="preview-frame">
++              <canvas id="preview" aria-label="Animated album cover"></canvas>
++              <div class="preview-pulse" aria-hidden="true"></div>
++              <canvas id="mask-overlay" tabindex="0" aria-label="Mask canvas. Arrow keys move the brush. Enter paints or places a shape." hidden></canvas>
++              <canvas id="selection-overlay" tabindex="0" aria-label="${layerCopy.instruction}" hidden></canvas>
++            </div>
++            ${Button({ id: "fullscreen", label: "Enter fullscreen", glyph: "fullscreen", iconOnly: true, title: "Enter fullscreen (F)" })}
++            <div class="fullscreen-transport transport" role="group" aria-label="Fullscreen playback" hidden>
++              ${Button({ id: "exit-fullscreen", label: "Exit fullscreen", glyph: "exitFullscreen", iconOnly: true, title: "Exit fullscreen (F or Escape)" })}
++            </div>
+           </div>
+           </div>
+           <div class="transport">
+@@ -64,6 +70,7 @@ export function editorLayout() {
+           </div>
+         </aside>
+       </div>
++      <dialog class="fullscreen-preview" aria-label="Fullscreen animation preview"></dialog>
+       <div class="drop-overlay glass glass-3" hidden><strong>Drop to replace</strong></div>
+     </main>`;
+ }
+diff --git a/src/ui/editor.js b/src/ui/editor.js
+index db99c99..d8aa164 100644
+--- a/src/ui/editor.js
++++ b/src/ui/editor.js
+@@ -1,6 +1,7 @@
+ import { mountEditorLayers } from "./editor-layers.js";
+ import { coverGlow } from "./cover-glow.js";
+ import { mountPlayback } from "./editor-playback.js";
++import { mountFullscreen } from "./editor-fullscreen.js";
+ import { mountPresetMenu } from "./editor-presets.js";
+ import { mountImageChange } from "./editor-image.js";
+ import { editorLayout } from "./editor-layout.js";
+@@ -228,6 +229,10 @@ export function editor(
+     },
+     commit: pickEffect,
+   });
++  const fullscreen = mountFullscreen(root, () => {
++    picker.close();
++    playback.resize();
++  });
+   const changeImage = mountImageChange(root, replaceImage, fail);
+   const stopDrop = mountFileDrop(q(".drop-overlay"), async (file) => {
+     try {
+@@ -587,12 +592,24 @@ export function editor(
+     }
+   });
+   function keyboard(e) {
++    if (closeExport || changeImage.open) return;
++    const editingControl = e.target.closest(
++      "input,select,textarea,[contenteditable]",
++    );
+     if (
+-      closeExport ||
+-      changeImage.open ||
+-      e.target.closest("input,select,textarea,[contenteditable]")
+-    )
++      !e.defaultPrevented &&
++      !e.repeat &&
++      !e.altKey &&
++      !e.ctrlKey &&
++      !e.metaKey &&
++      e.key.toLowerCase() === "f" &&
++      (fullscreen.active || !editingControl)
++    ) {
++      e.preventDefault();
++      fullscreen.toggle();
+       return;
++    }
++    if (editingControl) return;
+     if (
+       e.code === "Space" &&
+       e.target !== overlay &&
+@@ -616,6 +633,7 @@ export function editor(
+   if (!hasStyle) picker.open();
+   if (intent === "embed") q("#export").click();
+   return () => {
++    fullscreen.destroy();
+     scene.destroy();
+     stopDrop();
+     playback.destroy();
+diff --git a/src/ui/icons.js b/src/ui/icons.js
+index 63418fc..b49f0bd 100644
+--- a/src/ui/icons.js
++++ b/src/ui/icons.js
+@@ -8,6 +8,8 @@ const paths = {
+     '<path d="M12 16V3m-5 5 5-5 5 5M5 14v6a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-6"/>',
+   play: '<path d="m8 5 11 7-11 7z"/>',
+   pause: '<path d="M8 5v14M16 5v14"/>',
++  fullscreen: '<path d="M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6"/>',
++  exitFullscreen: '<path d="M3 9h6V3m12 6h-6V3M9 21v-6H3m12 6v-6h6"/>',
+   undo: '<path d="M3 9h11a7 7 0 0 1 0 14M3 9l5-5M3 9l5 5"/>',
+   redo: '<path d="M21 9H10a7 7 0 0 0 0 14m11-14-5-5m5 5-5 5"/>',
+   shuffle:
+diff --git a/src/ui/styles/fullscreen.css b/src/ui/styles/fullscreen.css
+new file mode 100644
+index 0000000..715449a
+--- /dev/null
++++ b/src/ui/styles/fullscreen.css
+@@ -0,0 +1,129 @@
++.preview-frame {
++  position: absolute;
++  inset: 0;
++}
++
++#fullscreen {
++  position: absolute;
++  inset: 8px 8px auto auto;
++  width: 44px;
++  min-height: 44px;
++  background: #141416;
++  border-color: #616167;
++  color: #fff;
++}
++
++.fullscreen-preview {
++  position: fixed;
++  inset: 0;
++  box-sizing: border-box;
++  width: 100%;
++  height: 100%;
++  max-width: none;
++  max-height: none;
++  margin: 0;
++  padding: 0;
++  border: 0;
++  border-radius: 0;
++  overflow: hidden;
++  background: #000;
++}
++
++.fullscreen-preview .preview-stage {
++  display: grid;
++  place-items: center;
++  width: 100%;
++  height: 100%;
++  max-width: none;
++  border: 0;
++  border-radius: 0;
++  background: transparent;
++  box-shadow: none;
++}
++
++.fullscreen-preview .preview-frame {
++  position: relative;
++  inset: auto;
++  width: min(100dvw, calc(100dvh * var(--frame-ratio, 1)));
++  aspect-ratio: var(--frame-ratio, 1);
++}
++
++.fullscreen-preview :is(#mask-overlay, #selection-overlay) {
++  visibility: hidden;
++}
++
++.fullscreen-transport[hidden],
++#fullscreen[hidden] {
++  display: none;
++}
++
++.fullscreen-transport {
++  position: absolute;
++  z-index: 1;
++  inset: auto auto max(16px, env(safe-area-inset-bottom)) 50%;
++  transform: translateX(-50%);
++  box-sizing: border-box;
++  width: min(680px, calc(100% - 24px));
++  gap: 8px 12px;
++  padding: 8px 12px;
++  border: 1px solid #616167;
++  border-radius: 24px;
++  background: rgba(20, 20, 22, 0.96);
++  color: #fff;
++  transition: opacity 180ms ease;
++}
++
++.fullscreen-transport :is(button, select) {
++  color: inherit;
++  background: #262629;
++}
++
++.fullscreen-transport button {
++  flex: none;
++}
++
++.fullscreen-transport :is(.hover-preview-toggle, .loop-control) {
++  color: inherit;
++}
++
++.fullscreen-transport input[type="range"] {
++  height: 44px;
++  min-height: 44px;
++  margin: 0;
++  background:
++    var(--ui-gradient) left center / var(--fill, 0%) 4px no-repeat,
++    linear-gradient(#74747b, #74747b) center / 100% 4px no-repeat;
++}
++
++.controls-idle
++  .fullscreen-transport:not(:focus-visible, :has(:focus-visible), :active) {
++  opacity: 0;
++  pointer-events: none;
++}
++
++@media (max-width: 560px) {
++  .fullscreen-transport {
++    display: grid;
++    grid-template-columns: auto minmax(0, 1fr) auto auto;
++  }
++
++  .fullscreen-transport #exit-fullscreen {
++    grid-column: 4;
++    grid-row: 1;
++  }
++
++  .fullscreen-transport .loop-control {
++    grid-column: 1 / 3;
++  }
++
++  .fullscreen-transport .hover-preview-toggle {
++    grid-column: 3 / 5;
++    justify-self: end;
++  }
++}
++
++@media (prefers-reduced-motion: reduce) {
++  .fullscreen-transport {
++    transition: none;
++  }
++}
+diff --git a/tests/fullscreen.spec.js b/tests/fullscreen.spec.js
+new file mode 100644
+index 0000000..c8b4767
+--- /dev/null
++++ b/tests/fullscreen.spec.js
+@@ -0,0 +1,109 @@
++import { test, expect } from "@playwright/test";
++
++test("fullscreen preserves playback and hover testing", async ({
++  page,
++  browserName,
++}) => {
++  await page.setViewportSize({ width: 1100, height: 750 });
++  await page.goto("./");
++  await page.locator("#sample").click();
++  await page.getByRole("option", { name: "Zoom pulse", exact: true }).click();
++  await page.locator("#quick-aspect").selectOption("9:16");
++  await page.locator("#loop").selectOption("ping-pong");
++  await page.getByRole("button", { name: "Pause animation" }).click();
++  const time = page.locator("#time-readout");
++  const before = await time.textContent();
++
++  const enter = page.getByRole("button", { name: "Enter fullscreen" });
++  await enter.click();
++  const dialog = page.getByRole("dialog", {
++    name: "Fullscreen animation preview",
++  });
++  const stage = dialog.locator(".preview-stage");
++  await expect(dialog).toBeVisible();
++  if (browserName === "chromium") {
++    await expect
++      .poll(() => stage.evaluate((el) => document.fullscreenElement === el))
++      .toBe(true);
++  }
++  await expect(dialog.locator("#loop")).toHaveValue("ping-pong");
++  await expect(dialog.locator("#time-readout")).toHaveText(before);
++  const canvas = dialog.locator("#preview");
++  const bounds = await canvas.boundingBox();
++  const screen = await dialog.boundingBox();
++  expect(bounds.width / bounds.height).toBeCloseTo(9 / 16, 2);
++  expect(bounds.height).toBeCloseTo(screen.height, 0);
++
++  const hover = dialog.getByRole("checkbox", { name: "Test hover" });
++  await hover.check();
++  const frame = () => canvas.evaluate((element) => element.toDataURL());
++  const still = await frame();
++  await canvas.hover();
++  await expect.poll(frame).not.toBe(still);
++  await expect(dialog.locator(".fullscreen-transport")).toHaveCSS(
++    "opacity",
++    "0",
++  );
++  await page.mouse.move(bounds.x + 5, bounds.y + 5);
++  await expect(dialog.locator(".fullscreen-transport")).toHaveCSS(
++    "opacity",
++    "1",
++  );
++
++  const timeline = dialog.getByRole("slider", { name: "Timeline" });
++  await timeline.fill("1.5");
++  await expect(time).toContainText("1.50");
++  await dialog.getByRole("button", { name: "Exit fullscreen" }).click();
++  await expect(dialog).toBeHidden();
++  await expect(enter).toBeFocused();
++  await expect(page.locator("#scrubber")).toHaveValue("1.5");
++  await expect(page.locator("#loop")).toHaveValue("ping-pong");
++  await expect(
++    page.getByRole("checkbox", { name: "Test hover" }),
++  ).toBeChecked();
++
++  await enter.press("f");
++  await expect(dialog).toBeVisible();
++  if (browserName === "chromium") {
++    await expect
++      .poll(() => stage.evaluate((el) => document.fullscreenElement === el))
++      .toBe(true);
++    await page.evaluate(() => document.exitFullscreen());
++  } else {
++    await page.keyboard.press("f");
++  }
++  await expect(dialog).toBeHidden();
++  await expect(enter).toBeFocused();
++});
++
++test("fullscreen fallback fits a phone and exits with Escape", async ({
++  page,
++}) => {
++  await page.addInitScript(() => {
++    Object.defineProperty(document, "fullscreenEnabled", { value: false });
++  });
++  await page.setViewportSize({ width: 390, height: 844 });
++  await page.goto("./");
++  await page.locator("#sample").click();
++  const enter = page.getByRole("button", { name: "Enter fullscreen" });
++  await enter.click();
++  const dialog = page.getByRole("dialog", {
++    name: "Fullscreen animation preview",
++  });
++  await expect(dialog).toBeVisible();
++  expect(await dialog.boundingBox()).toEqual({
++    x: 0,
++    y: 0,
++    width: 390,
++    height: 844,
++  });
++  await expect(
++    dialog.getByRole("button", { name: "Exit fullscreen" }),
++  ).toBeInViewport();
++  await expect(
++    dialog.getByRole("slider", { name: "Timeline" }),
++  ).toBeInViewport();
++  await page.keyboard.press("Escape");
++  await expect(dialog).toBeHidden();
++  await expect(enter).toBeFocused();
++});

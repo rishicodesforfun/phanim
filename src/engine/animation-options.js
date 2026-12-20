@@ -53,5 +53,8 @@ export function readStyle(input, convert = identity) {
   const seed = convert(input?.seed);
   if (Number.isFinite(seed)) style.seed = bounded(Math.round(seed), 0, 99999);
   style.duotone = Number(input?.duotone === true || input?.duotone === 1);
+  style.invert = input?.invert === true;
+  const feather = convert(input?.feather);
+  if (Number.isFinite(feather)) style.feather = bounded(feather, 0, 50);
   return style;
 }

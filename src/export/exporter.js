@@ -52,6 +52,7 @@ export async function exportClip({
   onCodec = () => {},
   onFirstFrame,
   maxSize,
+  paletteSize = 256,
   writable,
 }) {
   abort(signal);
@@ -67,6 +68,10 @@ export async function exportClip({
   const canvas = document.createElement("canvas");
   // GIF uses a capped resolution to keep palette quantization feasible on phones.
   [canvas.width, canvas.height] = dimensions(style.aspect, image, size);
+  if (format === "mp4") {
+    canvas.width = Math.max(2, Math.round(canvas.width / 2) * 2);
+    canvas.height = Math.max(2, Math.round(canvas.height / 2) * 2);
+  }
   const renderer = new Renderer(canvas);
   renderer.setImage(image);
   const frames = Math.round(style.duration * style.fps),
@@ -77,6 +82,10 @@ export async function exportClip({
       });
   try {
     setExporting(true);
+    if (format === "mp4") {
+      const { recordMP4 } = await import("./mp4.js");
+      return await recordMP4(canvas, render, style, signal, onProgress);
+    }
     if (format === "webm") {
       if (document.hidden)
         throw new Error("Keep this tab visible while recording WebM.");
@@ -110,7 +119,7 @@ export async function exportClip({
         ctx.clearRect(0, 0, read.width, read.height);
         ctx.drawImage(canvas, 0, 0);
         const rgba = ctx.getImageData(0, 0, read.width, read.height).data;
-        const palette = quantize(rgba, transparent ? 255 : 256, {
+        const palette = quantize(rgba, paletteSize - Number(transparent), {
             format: "rgb565",
           }),
           indexed = applyPalette(rgba, palette, "rgb565");
@@ -186,6 +195,7 @@ export async function exportClip({
   } finally {
     setExporting(false);
     renderer.dispose();
+    renderer.gl.getExtension("WEBGL_lose_context")?.loseContext();
     canvas.width = canvas.height = 1;
   }
 }

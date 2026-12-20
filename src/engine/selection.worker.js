@@ -4,11 +4,23 @@ import {
   SamModel,
   env,
 } from "@huggingface/transformers";
+import asyncModule from "onnxruntime-web/ort-wasm-simd-threaded.asyncify.mjs?url";
+import asyncWasm from "onnxruntime-web/ort-wasm-simd-threaded.asyncify.wasm?url";
+import compatModule from "onnxruntime-web/ort-wasm-simd-threaded.mjs?url";
+import compatWasm from "onnxruntime-web/ort-wasm-simd-threaded.wasm?url";
 
 const modelId = "Xenova/slimsam-77-uniform";
+const revision = "5850ab45f587c112167512ffef949107115e26a0";
 env.allowLocalModels = false;
 env.useFSCache = false;
 env.backends.onnx.wasm.numThreads = 1;
+const compatibleRuntime = env.backends.onnx.wasm.wasmPaths?.mjs?.endsWith(
+  "/ort-wasm-simd-threaded.mjs",
+);
+env.backends.onnx.wasm.wasmPaths = {
+  mjs: new URL(compatibleRuntime ? compatModule : asyncModule, self.location.href).href,
+  wasm: new URL(compatibleRuntime ? compatWasm : asyncWasm, self.location.href).href,
+};
 let processor, model, raw, prepared, embeddings;
 let device = "wasm";
 
@@ -20,12 +32,14 @@ const progress_callback = ({ status, progress, file }) => {
 async function initialize({ pixels, width, height }) {
   raw = new RawImage(new Uint8ClampedArray(pixels), width, height, 4);
   processor ??= await AutoProcessor.from_pretrained(modelId, {
+    revision,
     progress_callback,
   });
   prepared = await processor(raw);
   if (navigator.gpu) {
     try {
       model = await SamModel.from_pretrained(modelId, {
+        revision,
         device: "webgpu",
         dtype: "q8",
         progress_callback,
@@ -39,6 +53,7 @@ async function initialize({ pixels, width, height }) {
   }
   if (!model) {
     model = await SamModel.from_pretrained(modelId, {
+      revision,
       device: "wasm",
       dtype: "q8",
       progress_callback,

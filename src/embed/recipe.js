@@ -106,11 +106,13 @@ export function embedCode(
   directory = "./",
   name = "Animated image",
   script = directory + playerName,
+  integrity = "",
 ) {
-  const alt = name.replace(
+  const escape = (value) => value.replace(
     /[&"<>]/g,
     (char) => ({ "&": "&amp;", '"': "&quot;", "<": "&lt;", ">": "&gt;" })[char],
   );
-  return `<script type="module" src="${script}"></script>
-<phanim-player src="${directory}${recipeName}" poster="${directory}poster.png" alt="${alt}"></phanim-player>`;
+  const sri = integrity ? ` integrity="${escape(integrity)}" crossorigin="anonymous"` : "";
+  return `<script type="module" src="${escape(script)}"${sri}></script>
+<phanim-player src="${escape(directory + recipeName)}" poster="${escape(directory + "poster.png")}" alt="${escape(name)}"></phanim-player>`;
 }

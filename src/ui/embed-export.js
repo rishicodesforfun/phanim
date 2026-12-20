@@ -4,9 +4,7 @@ import { embedCode } from "../embed/recipe.js";
 
 export function embedExportMarkup(layers) {
   return `<section class="embed-export">
-    <p>Host the files from the ZIP together. Paste the snippet where you want the animation to appear, and update the paths if the files live in another folder.</p>
-    <label class="control" for="embed-code">Embed code</label><textarea id="embed-code" readonly rows="3">${escapeHTML(embedCode())}</textarea>
-    <button id="copy-embed" type="button">Copy embed code</button>
+    <ol class="embed-steps"><li><h3>Build the website ZIP</h3>
     <details class="collapsible"><summary>Hover interaction</summary>
       <div class="collapsible-content">
         <label class="control">Layer<select id="embed-hover-layer" aria-label="Layer">
@@ -16,7 +14,14 @@ export function embedExportMarkup(layers) {
         <label class="control" id="embed-param-field" hidden>Parameter<select id="embed-hover-param" aria-label="Parameter"></select></label>
         <label class="control" id="embed-value-field" hidden>Value on hover<input id="embed-hover-value" type="number" aria-label="Value on hover"></label>
       </div>
-    </details>
+    </details><div class="website-actions"></div></li>
+    <li><h3>Host the files together</h3><p>Unzip the download and upload the entire folder to your site. For a different host, allow your site’s origin in the folder’s CORS settings.</p>
+      <label class="control">Hosted folder URL (optional)<input id="embed-directory" type="url" placeholder="https://example.com/artwork/" disabled></label>
+    </li>
+    <li><h3>Copy the embed code</h3>
+    <label class="control" for="embed-code">Embed code</label><textarea id="embed-code" readonly rows="6" placeholder="Build the website ZIP to generate your code."></textarea>
+    <button id="copy-embed" type="button" disabled>Copy embed code</button></li>
+    </ol>
   </section>`;
 }
 
@@ -29,7 +34,27 @@ export function mountEmbedExport(
   initialHover,
 ) {
   const code = root.querySelector("#embed-code");
-  root.querySelector("#copy-embed").onclick = async () => {
+  const directory = root.querySelector("#embed-directory");
+  const copy = root.querySelector("#copy-embed");
+  let integrity;
+  function updateCode() {
+    let path;
+    directory.setCustomValidity("");
+    if (integrity && directory.value.trim()) {
+      try {
+        const url = new URL(directory.value.trim());
+        if (!["https:", "http:"].includes(url.protocol) || url.username || url.password || url.search || url.hash) throw new Error();
+        url.pathname = url.pathname.replace(/\/?$/, "/");
+        path = url.href;
+      } catch {
+        directory.setCustomValidity("Enter a full HTTP or HTTPS folder URL.");
+      }
+    }
+    copy.disabled = !integrity || !directory.validity.valid;
+    code.value = copy.disabled ? "" : embedCode(path, undefined, undefined, integrity);
+  }
+  directory.oninput = updateCode;
+  copy.onclick = async () => {
     try {
       await navigator.clipboard.writeText(code.value);
       toast("Embed code copied.");
@@ -80,7 +105,7 @@ export function mountEmbedExport(
       if (Number.isFinite(initialHover.to)) value.value = initialHover.to;
     }
   }
-  return () => {
+  function readHover() {
     if (!param.value || !layer.value) return null;
     const number = value.valueAsNumber;
     if (!Number.isFinite(number))
@@ -90,5 +115,13 @@ export function mountEmbedExport(
       param: param.value,
       to: number,
     };
+  }
+  return {
+    readHover,
+    setIntegrity(value) {
+      integrity = value;
+      directory.disabled = !value;
+      updateCode();
+    },
   };
 }

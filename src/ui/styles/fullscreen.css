@@ -1,0 +1,130 @@
+.preview-frame {
+  position: absolute;
+  inset: 0;
+}
+
+#fullscreen {
+  position: absolute;
+  inset: 8px 8px auto auto;
+  width: 44px;
+  min-height: 44px;
+  background: #141416;
+  border-color: #616167;
+  color: #fff;
+}
+
+.fullscreen-preview {
+  position: fixed;
+  inset: 0;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  overflow: hidden;
+  background: #000;
+}
+
+.fullscreen-preview .preview-stage {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.fullscreen-preview .preview-frame {
+  position: relative;
+  inset: auto;
+  width: min(100dvw, calc(100dvh * var(--frame-ratio, 1)));
+  aspect-ratio: var(--frame-ratio, 1);
+}
+
+.fullscreen-preview :is(#mask-overlay, #selection-overlay) {
+  visibility: hidden;
+}
+
+.fullscreen-transport[hidden],
+#fullscreen[hidden] {
+  display: none;
+}
+
+.fullscreen-transport {
+  position: absolute;
+  z-index: 1;
+  inset: auto auto max(16px, env(safe-area-inset-bottom)) 50%;
+  transform: translateX(-50%);
+  box-sizing: border-box;
+  width: min(680px, calc(100% - 24px));
+  gap: 8px 12px;
+  padding: 8px 12px;
+  border: 1px solid #616167;
+  border-radius: 24px;
+  background: rgba(20, 20, 22, 0.96);
+  color: #fff;
+  transition: opacity 180ms ease;
+}
+
+.fullscreen-transport :is(button, select) {
+  color: inherit;
+  background: #262629;
+}
+
+.fullscreen-transport button {
+  flex: none;
+}
+
+.fullscreen-transport :is(.hover-preview-toggle, .loop-control) {
+  color: inherit;
+}
+
+.fullscreen-transport input[type="range"] {
+  width: 100%;
+  height: 44px;
+  min-height: 44px;
+  margin: 0;
+  background:
+    var(--ui-gradient) left center / var(--fill, 0%) 4px no-repeat,
+    linear-gradient(#74747b, #74747b) center / 100% 4px no-repeat;
+}
+
+.controls-idle
+  .fullscreen-transport:not(:focus-visible, :has(:focus-visible), :active) {
+  opacity: 0;
+  pointer-events: none;
+}
+
+@media (max-width: 560px) {
+  .fullscreen-transport {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+  }
+
+  .fullscreen-transport #exit-fullscreen {
+    grid-column: 4;
+    grid-row: 1;
+  }
+
+  .fullscreen-transport .loop-control {
+    grid-column: 1 / 3;
+  }
+
+  .fullscreen-transport .hover-preview-toggle {
+    grid-column: 3 / 5;
+    justify-self: end;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fullscreen-transport {
+    transition: none;
+  }
+}

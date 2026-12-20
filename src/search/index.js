@@ -1,6 +1,6 @@
 import { config } from "./config.js";
 import { QueryCache } from "./cache.js";
-import { searchAlbums, searchSongs } from "./itunes.js";
+import { searchAlbums, searchSongs, trusted } from "./itunes.js";
 import { searchReleaseGroups } from "./musicbrainz.js";
 import { groupEditions, normalize, score } from "./rank.js";
 import { readResponseBlob } from "../engine/response-blob.js";
@@ -29,13 +29,17 @@ export async function variants(album, signal) {
   return resolveVariants(album, signal);
 }
 export async function fetchArtwork(option, signal) {
-  for (const url of new Set([option.full, option.fallback].filter(Boolean))) {
-    const response = await fetch(url, { mode: "cors", signal });
+  const urls = [option.full, option.fallback].map((value) => trusted(value, true));
+  for (const url of new Set(urls.filter(Boolean))) {
+    const response = await fetch(url, { mode: "cors", signal, credentials: "omit", referrerPolicy: "no-referrer" });
     if (response.status === 404) {
       await response.body?.cancel();
       continue;
     }
-    if (!response.ok) throw new Error("Artwork unavailable");
+    if (!response.ok || !trusted(response.url || url, true)) {
+      await response.body?.cancel();
+      throw new Error("Artwork unavailable");
+    }
     const blob = await readResponseBlob(response, maxImageBytes);
     if (!blob.type.startsWith("image/")) throw new Error("Artwork unavailable");
     return blob;

@@ -9,10 +9,6 @@
   inset: 0;
   z-index: 0;
 }
-.editor #signal-hill,
-.editor .scene-bloom {
-  mask-image: none;
-}
 .editor-header.glass {
   position: sticky;
   inset: 12px auto auto;
@@ -79,13 +75,6 @@
   gap: 12px;
   min-width: 0;
   padding: 0 0 12px;
-}
-.editor[data-has-style="false"] #settings-panel,
-.editor:has(#style-menu:not([hidden])) #settings-panel,
-.editor[data-has-style="false"] .preview-toolbar,
-.editor[data-has-style="false"] .preview-controls,
-.editor[data-has-style="false"] #export {
-  display: none;
 }
 .style-mobile-cue {
   display: none;
@@ -172,12 +161,6 @@ dialog .tabs button[aria-selected="true"] {
   }
   .editor-sidebar {
     padding: 0 12px 20px;
-  }
-  .editor[data-has-style="false"] .style-mobile-cue {
-    display: block;
-    margin: 0;
-    color: var(--text-muted);
-    font-size: 13px;
   }
   .editor-header.glass {
     margin-bottom: 12px;

@@ -199,7 +199,7 @@ export class SceneRenderer {
     }
     if (
       this.bloom &&
-      (this.bloomFrame++ % quality.bloomInterval === 0 || !motion) &&
+      this.bloomFrame++ % quality.bloomInterval === 0 &&
       !document.documentElement.classList.contains("lite")
     ) {
       const { width, height } = this.bloom;

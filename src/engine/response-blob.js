@@ -31,3 +31,8 @@ export async function readResponseBlob(
     reader.releaseLock();
   }
 }
+
+export async function readResponseJSON(response) {
+  const blob = await readResponseBlob(response, 1024 * 1024, "application/json");
+  return JSON.parse(await blob.text());
+}

@@ -1,26 +1,28 @@
 .hero {
-  grid-template-columns: minmax(0, 1fr);
-  gap: 40px;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+  gap: clamp(32px, 5vw, 88px);
+  min-height: 100dvh;
+  padding-block: clamp(172px, 21vh, 210px) 44px;
   padding-inline: max(var(--gutter), calc((100% - var(--container)) / 2));
 }
-.hero-content {
-  text-align: center;
+.hero-content { text-align: left; }
+.site-header { height: clamp(148px, 18vh, 180px); }
+.site-header .header-inner {
+  width: min(100%, var(--container));
+  justify-content: center;
+  pointer-events: auto;
+  position: relative;
 }
+.site-header::before { content: none; }
 .hero h1 {
   font-size: clamp(42px, 5.4vw, 68px);
 }
-.hero::after {
-  background: radial-gradient(
-    ellipse 70vw 330px at 50% 25%,
-    color-mix(in srgb, var(--bg) 52%, transparent),
-    transparent
-  );
-}
 .hero .lead {
-  margin-inline: auto;
+  margin-inline: 0;
 }
 .hero-privacy {
-  justify-content: center;
+  justify-content: flex-start;
+  margin-top: 12px;
 }
 .embed-demo {
   z-index: 1;
@@ -63,6 +65,33 @@
 .embed-demo pre {
   margin: 0;
 }
+.demo-code summary { cursor: pointer; padding-block: 8px; }
+.site-header .wordmark,
+.footer .wordmark,
+.footer > a:last-child { min-height: 44px; display: inline-flex; align-items: center; }
+.site-header .wordmark {
+  font-size: clamp(68px, 8vw, 96px);
+}
+.cover-examples, .landing-steps, .landing-uses {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  gap: 16px;
+  margin-block: 20px 0;
+}
+.cover-examples button {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  overflow: hidden;
+  text-align: left;
+}
+.cover-examples canvas { width: 100%; aspect-ratio: 1; border-radius: var(--radius-control); }
+.landing-steps { padding-inline-start: 24px; }
+.landing-steps li, .landing-uses article { padding: 8px 12px; }
+.landing-steps p, .landing-uses p { color: var(--text-muted); margin-top: 6px; }
+.landing-use-cases { padding-bottom: var(--section-space); }
+.project-list { display: grid; gap: 8px; padding: 0; list-style: none; }
+.project-list li { display: flex; gap: 8px; flex-wrap: wrap; }
 #embed-code {
   width: 100%;
   resize: vertical;
@@ -173,13 +202,6 @@
   margin: 0 0 12px;
 }
 @media (max-width: 760px) {
-  .hero::after {
-    background: radial-gradient(
-      ellipse 70vw 330px at 50% 25%,
-      color-mix(in srgb, var(--bg) 52%, transparent),
-      transparent
-    );
-  }
   .hero {
     grid-template-columns: minmax(0, 1fr);
     gap: 24px;
@@ -187,6 +209,7 @@
   .hero-content {
     text-align: center;
   }
+  .hero .lead { margin-inline: auto; }
   .hero-privacy {
     justify-content: center;
   }

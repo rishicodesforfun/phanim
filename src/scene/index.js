@@ -4,28 +4,29 @@ import { LOOP, quality, timing } from "./config.js";
 import { sceneState, sceneTransition } from "./state.js";
 import { SceneRenderer } from "./renderer.js";
 
+// Carry the landscape through in-app navigation, including weather transitions.
+const selection = sceneState();
+const transition = sceneTransition(selection);
+let elapsed = 0;
+let autoTime = 0;
+
 export function mountScene(
   canvas,
-  { hero = canvas.parentElement, bloom, alwaysAnimate = false } = {},
+  { hero = canvas.parentElement, bloom } = {},
 ) {
-  const selection = sceneState();
-  const transition = sceneTransition(selection);
+  const backdrop = canvas.parentElement;
   const renderer = new SceneRenderer(canvas, transition, bloom);
   const reduce = matchMedia("(prefers-reduced-motion: reduce)");
   let frame = 0,
     last = 0,
     nextDraw = 0,
-    elapsed = 0,
-    autoTime = 0,
     atlasAt = -Infinity;
   let alive = true,
-    ready = false,
     visible = false,
     dirty = true,
     atlasDirty = true,
     low = false,
     instant = false;
-  const reduced = () => reduce.matches && !alwaysAnimate;
   let windowAt = 0,
     windowCost = 0,
     windowFrames = 0,
@@ -33,8 +34,8 @@ export function mountScene(
 
   function schedule() {
     const active =
-      alive && ready && visible && !document.hidden && !isExporting();
-    if (!active || (reduced() && !dirty)) {
+      alive && renderer.cols && visible && !document.hidden && !isExporting();
+    if (!active) {
       cancelAnimationFrame(frame);
       frame = 0;
       last = 0;
@@ -42,7 +43,8 @@ export function mountScene(
     } else if (!frame) frame = requestAnimationFrame(tick);
   }
   function measure() {
-    const { clientWidth, clientHeight } = hero;
+    const { clientWidth, clientHeight } = backdrop;
+    if (!clientWidth || !clientHeight) return;
     if (renderer.resize(clientWidth, clientHeight, low)) atlasDirty = true;
     invalidate();
   }
@@ -60,7 +62,7 @@ export function mountScene(
   function tick(now) {
     frame = 0;
     if (isExporting()) return;
-    if (!reduced() && !dirty && now < nextDraw) {
+    if (!dirty && now < nextDraw) {
       schedule();
       return;
     }
@@ -69,10 +71,10 @@ export function mountScene(
     else if (now >= nextDraw)
       nextDraw = now + interval - ((now - nextDraw) % interval);
     const start = performance.now();
-    const still = reduced();
-    const dt = still || !last ? 0 : Math.min(0.15, (now - last) / 1000);
+    const gentle = reduce.matches;
+    const dt = last ? Math.min(0.15, (now - last) / 1000) : 0;
     last = now;
-    elapsed = (elapsed + dt) % LOOP;
+    elapsed = (elapsed + dt * (gentle ? 0.5 : 1)) % LOOP;
     if (selection.auto) autoTime += dt;
     if (autoTime >= timing.auto) {
       autoTime -= timing.auto;
@@ -80,7 +82,7 @@ export function mountScene(
       if (selection.mood === 0) selection.season = (selection.season + 1) % 4;
       announce();
     }
-    const changing = transition.advance(dt, still || instant);
+    const changing = transition.advance(dt, instant);
     instant = false;
     if (
       atlasDirty ||
@@ -93,9 +95,9 @@ export function mountScene(
     }
     renderer.gust *= Math.exp((-dt * 3) / timing.gust);
     renderer.render(
-      reduced() ? 0 : elapsed / LOOP,
-      reduced() ? 0 : scroll,
-      !still,
+      elapsed / LOOP,
+      gentle ? 0 : scroll,
+      !gentle,
     );
     dirty = false;
     if (!windowAt) windowAt = now;
@@ -121,20 +123,18 @@ export function mountScene(
     schedule();
   }
   function scrolled() {
-    const rect = hero.getBoundingClientRect();
+    const rect = backdrop.getBoundingClientRect();
     scroll = Math.max(0, Math.min(1, -rect.top / Math.max(1, rect.height)));
   }
   function gust(event) {
-    if (reduced() || !visible) return;
-    const rect = hero.getBoundingClientRect();
+    if (reduce.matches || !visible) return;
+    const rect = backdrop.getBoundingClientRect();
     renderer.gustX = ((event.clientX - rect.left) / rect.width) * renderer.cols;
     renderer.gustY = ((event.clientY - rect.top) / rect.height) * renderer.rows;
     renderer.gust = 2.4;
   }
   function motion() {
-    if (alwaysAnimate) return;
     last = 0;
-    elapsed = 0;
     renderer.gust = 0;
     invalidate();
   }
@@ -143,8 +143,8 @@ export function mountScene(
     visible = entry.isIntersecting;
     schedule();
   });
-  resize.observe(hero);
-  intersection.observe(hero);
+  resize.observe(backdrop);
+  intersection.observe(backdrop);
   window.addEventListener("scroll", scrolled, { passive: true });
   window.addEventListener("resize", measure);
   hero.addEventListener("pointermove", gust, { passive: true });
@@ -152,15 +152,17 @@ export function mountScene(
   document.addEventListener("visibilitychange", schedule);
   document.addEventListener("exportactivitychange", schedule);
   reduce.addEventListener("change", motion);
+  measure();
+  scrolled();
   document.fonts
-    .load('500 16px "Geist Mono Variable"')
-    .catch(() => {})
+    ?.load('500 16px "Geist Mono Variable"')
     .then(() => {
       if (!alive) return;
-      ready = true;
-      measure();
-      scrolled();
-    });
+      renderer.atlasMask = null;
+      atlasDirty = true;
+      invalidate();
+    })
+    .catch(() => {});
 
   return {
     setSeason(season) {

@@ -11,7 +11,6 @@
   width: 100%;
   height: 100%;
   pointer-events: none;
-  mask-image: linear-gradient(var(--neutral-black) 55%, transparent);
 }
 .scene-bloom {
   filter: blur(18px);
@@ -20,24 +19,4 @@
 }
 .lite .scene-bloom {
   display: none;
-}
-.hero::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: radial-gradient(
-    ellipse min(520px, 64vw) 300px at 50% 39%,
-    color-mix(in srgb, var(--bg) 50%, transparent),
-    transparent 100%
-  );
-}
-@media (max-width: 639px) {
-  .hero::after {
-    background: radial-gradient(
-      ellipse 70vw 330px at 50% 37%,
-      color-mix(in srgb, var(--bg) 50%, transparent),
-      transparent 100%
-    );
-  }
 }

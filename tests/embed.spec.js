@@ -58,7 +58,7 @@ test("website ZIP is the default and runs independently with multiple embeds and
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("./");
-  await page.getByRole("button", { name: "or try the sample cover" }).click();
+  await page.getByRole("button", { name: "Try the sample cover" }).click();
   await page.getByRole("option", { name: "Pixelate/Depixelate", exact: true }).click();
   await page.locator("#tab-overlays").click();
   await page.getByRole("button", { name: "Focus mask canvas" }).click();
@@ -76,13 +76,14 @@ test("website ZIP is the default and runs independently with multiple embeds and
   ).toHaveAttribute("aria-selected", "true");
   await expect(
     page.getByRole("button", { name: "Copy embed code" }),
-  ).toBeVisible();
+  ).toBeDisabled();
   const copy = page.getByLabel("Embed code", { exact: true });
-  await expect(copy).toHaveValue(/<phanim-player/);
+  await expect(copy).toHaveValue("");
   await page.getByText("Hover interaction", { exact: true }).click();
   await page.getByLabel("Layer", { exact: true }).selectOption("whole");
   await page.getByLabel("Value on hover", { exact: true }).fill("8");
   await page.getByRole("button", { name: "Build website ZIP" }).click();
+  await expect(copy).toHaveValue(/integrity="sha384-[\w+/=]+"/);
   const download = page.waitForEvent("download");
   await page.getByRole("link", { name: "Download website ZIP" }).click();
   const zip = await unzipSync(await readFile(await (await download).path()));

@@ -2,7 +2,7 @@ import { Slider, Toggle } from "./components.js";
 import { Button } from "./components/button.js";
 import { Collapsible } from "./components/collapsible.js";
 import { effectParams, layerControls } from "./layer-controls.js";
-import { styleControls, presetControls } from "./style-controls.js";
+import { styleControls } from "./style-controls.js";
 import { layerCopy } from "./content.js";
 import { escapeHTML } from "./components/text.js";
 
@@ -32,8 +32,7 @@ export function renderPanel(
     <div class="button-row">
       ${Button({ id: "randomize", label: "Randomize", glyph: "shuffle", size: "dense" })}
       ${Button({ id: "reset-effect", label: "Reset effect", size: "dense" })}
-    </div>
-    ${Collapsible("Presets", presetControls())}`;
+    </div>`;
   if (tab === "layers")
     return (
       layerControls(layers, selected, selection, whole) +

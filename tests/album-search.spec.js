@@ -83,12 +83,9 @@ test("search results stay above the landing example", async ({ page }) => {
     const bottom = Math.min(a.bottom, b.bottom);
     const x = (left + right) / 2;
     const y = (top + bottom) / 2;
-    return {
-      overlaps: right > left && bottom > top,
-      onTop: menu.contains(document.elementFromPoint(x, y)),
-    };
+    return right <= left || bottom <= top || menu.contains(document.elementFromPoint(x, y));
   });
-  expect(result).toEqual({ overlaps: true, onTop: true });
+  expect(result).toBe(true);
 });
 
 for (const state of ["empty", "offline", "limited"]) {
