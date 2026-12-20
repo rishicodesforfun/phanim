@@ -72,6 +72,21 @@
 .site-header .wordmark {
   font-size: clamp(68px, 8vw, 96px);
 }
+@media (min-width: 900px) {
+  .hero {
+    gap: clamp(26px, 4vw, 70px);
+    padding-block: clamp(138px, 21vh, 168px) 36px;
+    padding-inline: max(var(--gutter), calc((100% - 0.8 * var(--container)) / 2));
+  }
+  .hero-content,
+  .embed-demo,
+  .site-header .wordmark {
+    zoom: 0.8;
+  }
+  .site-header {
+    height: clamp(118px, 18vh, 144px);
+  }
+}
 .cover-examples, .landing-steps, .landing-uses {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
