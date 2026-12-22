@@ -66,6 +66,7 @@
   margin: 0;
 }
 .demo-code summary { cursor: pointer; padding-block: 8px; }
+.demo-code p { margin: 0 0 10px; color: var(--text-muted); }
 .site-header .wordmark,
 .footer .wordmark,
 .footer > a:last-child { min-height: 44px; display: inline-flex; align-items: center; }
@@ -114,8 +115,23 @@
 .embed-export .collapsible {
   margin-block: 12px;
 }
-.embed-export p {
+.embed-steps > li > p:not(.inline-error),
+.embed-export .collapsible-content p {
   color: var(--text-muted);
+}
+.embed-steps > li + li {
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.embed-steps li::marker {
+  color: var(--accent-text);
+  font-weight: 700;
+}
+.website-actions > :is(.export-start, .export-progress, .download-button) {
+  margin-top: 0;
+}
+#copy-embed {
+  margin-top: 8px;
 }
 .style-picker {
   position: relative;

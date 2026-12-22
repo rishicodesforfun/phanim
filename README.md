@@ -25,9 +25,10 @@ Projects autosave on this device and reopen from **Recent projects**. Press **F*
 
 ## Put an animation on your website
 
-1. In the editor, open **Export**, choose **Website embed**, and select **Build website ZIP**.
-2. Extract the ZIP into a folder your site serves over HTTP or HTTPS. Keep the player, recipe, image, poster, and masks together. Open the included `index.html` to check the result.
-3. Enter the hosted folder URL in phanim if the files live outside your page’s folder, then copy the generated code. The included integrity value pins the player shipped in that ZIP. Rebuild the ZIP and replace the snippet when you update the player.
+1. In the editor, open **Export**, choose **Website embed**, and select **Download website ZIP**.
+2. Unzip the download and upload the folder to your website or web host. Keep the files together and open the uploaded `index.html` to preview the animation.
+3. Paste the folder or preview page’s web address into **Uploaded folder URL** in phanim. Leave it blank if the page you’re editing is in that same folder.
+4. Select **Copy embed code**, then paste it into a custom HTML block or directly into your page’s HTML where you want the animation to appear. The code includes an integrity value for the player in that ZIP. Download a new ZIP and replace the snippet when you update the player.
 
 To preview an extracted ZIP locally with Python 3, run `python -m http.server 8080` inside the folder and open [localhost:8080](http://localhost:8080/).
 

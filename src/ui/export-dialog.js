@@ -78,7 +78,7 @@ export function exportDialog({
       </div>
     </div>
     <p id="export-error" class="inline-error" role="alert"></p>
-    <div class="media-actions"><button id="start-export" class="primary export-start">Build website ZIP</button></div>
+    <div class="media-actions"><button id="start-export" class="primary export-start">Download website ZIP</button></div>
     <button id="save-png" class="quiet" hidden>Save PNG ZIP to disk</button>
     <div class="export-progress" hidden><progress value="0" max="1" aria-label="Export progress"></progress>
       <p class="export-status" role="status"></p><button id="cancel-export" class="quiet">Cancel export</button>
@@ -197,8 +197,9 @@ export function exportDialog({
     q(".embed-export").hidden = !website;
     q(".media-export").hidden = website;
     const actions = q(website ? ".website-actions" : ".media-actions");
-    if (start.parentElement !== actions) actions.append(start, progress, download);
-    start.textContent = website ? "Build website ZIP" : preset === exportProfiles.release ? "Build release pack" : "Export clip";
+    if (start.parentElement !== actions) actions.append(start, error, progress, download);
+    start.hidden = website && !download.hidden;
+    start.textContent = website ? "Download website ZIP" : preset === exportProfiles.release ? "Build release pack" : "Export clip";
     const supported = supportedWebM();
     const alpha = ["gif", "png"].includes(outputFormat) ||
       (outputFormat === "webm" && supported.some((type) => type.includes("vp9")));
@@ -258,7 +259,11 @@ export function exportDialog({
   });
   dialog.addEventListener("input", (event) => {
     if (event.target.type === "range") refreshSlider(event.target);
-    if (!busy) update();
+    if (busy) return;
+    if (mode === "website" && !download.hidden && event.target.closest("#embed-hover")) {
+      resetOutput();
+    }
+    update();
   });
   profileSelect.onchange = () => {
     resetOutput();
@@ -302,9 +307,7 @@ export function exportDialog({
         });
         blob = result.blob;
         embed.setIntegrity(result.integrity);
-        const kb = (bytes) => `${(bytes / 1024).toFixed(1)} KB`;
-        status.textContent = `Player ${kb(result.sizes.player)} · Image ${kb(result.sizes.image)} · Masks ${kb(result.sizes.masks)} · Poster ${kb(result.sizes.poster)}`;
-        label = "Download website ZIP";
+        label = "Download ZIP again";
         filename = "phanim-website.zip";
       } else {
         filename = `phanim-${profileSelect.value || effect.id}.${outputFormat === "png" ? "zip" : outputFormat}`;
@@ -357,6 +360,10 @@ export function exportDialog({
       download.download = filename;
       download.textContent = label;
       download.hidden = false;
+      if (mode === "website") {
+        progress.hidden = true;
+        download.click();
+      }
       if (mode === "media" && outputFormat !== "zip") showResult(firstFrame, outputFormat, filename);
       download.focus();
     } catch (problem) {

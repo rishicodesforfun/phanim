@@ -25,7 +25,7 @@ for (const [width, height] of [
         () => document.documentElement.scrollWidth <= innerWidth,
       ),
     ).toBe(true);
-    await expect(page.locator("h1")).toHaveText("Animate your album cover.");
+    await expect(page.locator("h1")).toHaveText("Animate any photo for your website.");
     await fs.mkdir(artifactDir, { recursive: true });
     await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
     await page.waitForTimeout(150);

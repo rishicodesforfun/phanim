@@ -65,9 +65,9 @@ export function landing(root, open, resumeProject) {
       <section class="hero">
         ${sceneMarkup}
         <div class="hero-content">
-          <h1>Animate your <em class="gradient-text">album cover.</em></h1>
-          <p class="lead">Make release clips, looping GIFs, and interactive website artwork. Search for a cover or upload your own artwork.</p>
-          ${command("Upload")}
+          <h1>Animate any photo <em class="gradient-text">for your website.</em></h1>
+          <p class="lead">Upload a photo, add motion to the whole image or just one part, and put it on your site.</p>
+          ${command("Upload photo")}
           <p id="landing-error" class="inline-error" role="alert"></p>
           ${Button({ id: "sample", label: "Try the sample cover", glyph: "play" })}
           <p class="hero-privacy">${icon("lock")} Free, no signup. Images stay in your browser.</p>
@@ -77,10 +77,11 @@ export function landing(root, open, resumeProject) {
             <img src="${demo}poster.png" alt="Solar artwork" width="480" height="480">
           </phanim-player>
           <figcaption>
-            <span>Interactive artwork</span>
+            <span>Live website embed</span>
             ${Button({ id: "demo-play", label: "Pause demo", variant: "ghost" })}
           </figcaption>
           <details class="demo-code"><summary>Embed this example</summary>
+            <p>Paste this code into a custom HTML block or directly into your page to display this demo.</p>
             <pre><code>${escapeHTML(demoCode)}</code></pre>
             ${Button({ id: "copy-demo", label: "Copy embed code", variant: "ghost" })}
           </details>
@@ -96,9 +97,10 @@ export function landing(root, open, resumeProject) {
       <section id="how-it-works" class="section">
         <h2>How it works</h2>
         <ol class="landing-steps">
-          <li><h3>Bring your artwork</h3><p>Upload a PNG, JPG, or WebP, search for an album, or open a sample.</p></li>
-          <li><h3>Choose what moves</h3><p>Apply an effect to the artwork or select a subject and animate it on its own layer.</p></li>
-          <li><h3>Share the result</h3><p>Export MP4, WebM, GIF, PNG frames, or an interactive website embed.</p></li>
+          <li><h3>Start with an image</h3><p>Upload a PNG, JPG, or WebP, search for an album, or open a sample.</p></li>
+          <li><h3>Choose what moves</h3><p>Apply an effect to the whole image or select a subject and animate it on its own layer.</p></li>
+          <li><h3>Download your website files</h3><p>In the editor, open Export, choose Website embed, and download the ZIP.</p></li>
+          <li><h3>Add it to your page</h3><p>Unzip the download, upload the files to your site, then paste the embed code into your page’s HTML.</p></li>
         </ol>
       </section>
       <section class="section landing-use-cases">

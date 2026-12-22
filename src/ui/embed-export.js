@@ -4,9 +4,11 @@ import { embedCode } from "../embed/recipe.js";
 
 export function embedExportMarkup(layers) {
   return `<section class="embed-export">
-    <ol class="embed-steps"><li><h3>Build the website ZIP</h3>
-    <details class="collapsible"><summary>Hover interaction</summary>
+    <ol class="embed-steps"><li><h3>Download the website ZIP</h3>
+    <p>The ZIP contains your animation, its player, and a preview page.</p>
+    <details class="collapsible" id="embed-hover"><summary>Hover interaction (optional)</summary>
       <div class="collapsible-content">
+        <p>Choose what changes when someone moves their pointer over the image.</p>
         <label class="control">Layer<select id="embed-hover-layer" aria-label="Layer">
           <option value="">Off</option><option value="whole">Whole image</option>
           ${layers.map((layer, index) => (layer.visible && layer.mask ? `<option value="${index}">${escapeHTML(layer.name)}</option>` : "")).join("")}
@@ -15,11 +17,20 @@ export function embedExportMarkup(layers) {
         <label class="control" id="embed-value-field" hidden>Value on hover<input id="embed-hover-value" type="number" aria-label="Value on hover"></label>
       </div>
     </details><div class="website-actions"></div></li>
-    <li><h3>Host the files together</h3><p>Unzip the download and upload the entire folder to your site. For a different host, allow your site’s origin in the folder’s CORS settings.</p>
-      <label class="control">Hosted folder URL (optional)<input id="embed-directory" type="url" placeholder="https://example.com/artwork/" disabled></label>
+    <li><h3>Upload the unzipped files</h3>
+      <p>Extract the ZIP and upload the folder to your website or web host. Keep all the files together. Open the uploaded <code>index.html</code> to preview the animation.</p>
+      <label class="control">Uploaded folder URL (optional)
+        <input id="embed-directory" type="url" placeholder="https://example.com/animations/my-photo/" aria-describedby="embed-directory-help embed-directory-error" disabled>
+      </label>
+      <p id="embed-directory-help">Paste the folder or preview page’s web address. Leave it blank if the page you’re editing is in that same folder.</p>
+      <p id="embed-directory-error" class="inline-error" role="status"></p>
+      <details class="collapsible"><summary>Hosting files on a different domain?</summary>
+        <div class="collapsible-content"><p>Ask your file host to allow requests from your website by enabling CORS for your site’s origin.</p></div>
+      </details>
     </li>
-    <li><h3>Copy the embed code</h3>
-    <label class="control" for="embed-code">Embed code</label><textarea id="embed-code" readonly rows="6" placeholder="Build the website ZIP to generate your code."></textarea>
+    <li><h3>Paste the code into your page</h3>
+    <p>Copy the code below and paste it into a custom HTML block or directly into your page’s HTML where you want the animation to appear. Publish the page to see it live.</p>
+    <label class="control" for="embed-code">Embed code</label><textarea id="embed-code" readonly rows="4" placeholder="Your code will appear after the ZIP is ready."></textarea>
     <button id="copy-embed" type="button" disabled>Copy embed code</button></li>
     </ol>
   </section>`;
@@ -35,6 +46,7 @@ export function mountEmbedExport(
 ) {
   const code = root.querySelector("#embed-code");
   const directory = root.querySelector("#embed-directory");
+  const directoryError = root.querySelector("#embed-directory-error");
   const copy = root.querySelector("#copy-embed");
   let integrity;
   function updateCode() {
@@ -44,12 +56,14 @@ export function mountEmbedExport(
       try {
         const url = new URL(directory.value.trim());
         if (!["https:", "http:"].includes(url.protocol) || url.username || url.password || url.search || url.hash) throw new Error();
-        url.pathname = url.pathname.replace(/\/?$/, "/");
+        url.pathname = url.pathname.replace(/\/index\.html$/, "/").replace(/\/?$/, "/");
         path = url.href;
       } catch {
-        directory.setCustomValidity("Enter a full HTTP or HTTPS folder URL.");
+        directory.setCustomValidity("Enter the full folder URL, starting with https:// or http://.");
       }
     }
+    directoryError.textContent = directory.validationMessage;
+    directory.setAttribute("aria-invalid", String(!directory.validity.valid));
     copy.disabled = !integrity || !directory.validity.valid;
     code.value = copy.disabled ? "" : embedCode(path, undefined, undefined, integrity);
   }
@@ -57,7 +71,7 @@ export function mountEmbedExport(
   copy.onclick = async () => {
     try {
       await navigator.clipboard.writeText(code.value);
-      toast("Embed code copied.");
+      toast("Code copied. Paste it into your page’s HTML.");
     } catch {
       code.focus();
       code.select();

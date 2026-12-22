@@ -48,7 +48,7 @@ test("uploaded photo can go straight to website embed settings", async ({ page }
     buffer: Buffer.from(png, "base64"),
   });
   await expect(page.getByRole("dialog", { name: "Choose what to make" })).toBeVisible();
-  await page.getByRole("button", { name: "Create an embed", exact: false }).last().click();
+  await page.getByRole("button", { name: "Add to a website", exact: false }).click();
   await expect(page.locator("#preview")).toBeVisible();
   await expect(page.getByRole("tab", { name: "Website embed" })).toHaveAttribute("aria-selected", "true");
 });
@@ -79,13 +79,23 @@ test("website ZIP is the default and runs independently with multiple embeds and
   ).toBeDisabled();
   const copy = page.getByLabel("Embed code", { exact: true });
   await expect(copy).toHaveValue("");
-  await page.getByText("Hover interaction", { exact: true }).click();
+  await page.getByText("Hover interaction (optional)", { exact: true }).click();
   await page.getByLabel("Layer", { exact: true }).selectOption("whole");
   await page.getByLabel("Value on hover", { exact: true }).fill("8");
-  await page.getByRole("button", { name: "Build website ZIP" }).click();
-  await expect(copy).toHaveValue(/integrity="sha384-[\w+/=]+"/);
   const download = page.waitForEvent("download");
-  await page.getByRole("link", { name: "Download website ZIP" }).click();
+  await page.getByRole("button", { name: "Download website ZIP" }).click();
+  await expect(copy).toHaveValue(/integrity="sha384-[\w+/=]+"/);
+  await expect(page.getByRole("link", { name: "Download ZIP again" })).toBeVisible();
+  const directory = page.getByRole("textbox", { name: "Uploaded folder URL (optional)" });
+  await directory.fill("https://example.com/animations/my-photo");
+  await expect(copy).toHaveValue(/src="https:\/\/example\.com\/animations\/my-photo\/phanim-player\.js"/);
+  await directory.fill("https://example.com/animations/my-photo/index.html");
+  await expect(copy).toHaveValue(/src="https:\/\/example\.com\/animations\/my-photo\/animation\.phanim\.json"/);
+  await directory.fill("example.com/animations/my-photo");
+  await expect(page.getByRole("button", { name: "Copy embed code" })).toBeDisabled();
+  await expect(page.getByText("Enter the full folder URL", { exact: false })).toBeVisible();
+  await directory.clear();
+  await expect(copy).toHaveValue(/src="\.\/animation\.phanim\.json"/);
   const zip = await unzipSync(await readFile(await (await download).path()));
   const files = Object.fromEntries(
     Object.entries(zip).map(([name, data]) => [name, data]),

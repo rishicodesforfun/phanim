@@ -36,7 +36,7 @@ for (const [width, height] of widths) {
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-      "Animate your album cover.",
+      "Animate any photo for your website.",
     );
     await expect(page.getByRole("heading", { name: "Try an example" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "How it works" })).toBeVisible();

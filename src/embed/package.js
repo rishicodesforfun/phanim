@@ -139,7 +139,13 @@ ${snippet.replace("></phanim-player>", '><img src="./poster.png" alt="Animated i
 </html>
 `);
   files["README.txt"] = encode(
-    "Serve this folder over HTTP or HTTPS and open index.html to preview. Keep the recipe, player, poster, image, and any masks in the same folder. Use the embed snippet from index.html and update its paths to match where you hosted the files. For cross-origin hosting, allow your website origin in Access-Control-Allow-Origin on the player, recipe, image, and masks.\n",
+    `1. Upload this folder to your website or web host. Keep the files together.
+2. Open the uploaded index.html in your browser to preview the animation.
+3. In phanim, enter the folder or preview page URL and choose Copy embed code. Leave the URL blank if the page you are editing is in that same folder.
+4. Paste the code into a custom HTML block or your page's HTML where you want the animation to appear.
+
+If the files are hosted on a different origin, configure the file host to allow your website's origin in Access-Control-Allow-Origin.
+`,
   );
   const maskBytes = Object.entries(files)
     .filter(([name]) => name.includes("mask") && name.endsWith(".png"))

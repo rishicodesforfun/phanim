@@ -10,7 +10,7 @@ export function choosePhotoIntent(image) {
       <p class="panel-help">Your photo is ready. Choose how you want to use it.</p>
       <div class="photo-intent-actions">
         <button type="button" data-intent="animate" class="photo-intent-option"><strong>Animate photo</strong><span>Add motion, adjust effects, and download a clip.</span></button>
-        <button type="button" data-intent="embed" class="photo-intent-option"><strong>Create an embed</strong><span>Make an interactive image for your website.</span></button>
+        <button type="button" data-intent="embed" class="photo-intent-option"><strong>Add to a website</strong><span>Get the animation files and HTML code for your page.</span></button>
       </div>`,
     );
     dialog.classList.add("glass", "glass-3", "photo-intent-dialog");
